@@ -1,0 +1,2007 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>道路境界断面図 現場入力＆DXF出力 v2.0</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-light: #334155;
+    --border: #475569;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-dark: #0284c7;
+    --road: #f59e0b;
+    --priv: #10b981;
+    --danger: #ef4444;
+    --btn-bg: #273549;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    font-size: 13px; overflow: hidden;
+  }
+  .app {
+    display: flex; flex-direction: column; height: 100dvh; max-width: 960px; margin: 0 auto;
+  }
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 8px; background: #0b1120; border-bottom: 1px solid var(--border);
+    gap: 4px; flex-shrink: 0;
+  }
+  .brand { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .badge { font-size: 10px; background: #0369a1; border: 1px solid var(--accent); padding: 1px 4px; border-radius: 4px; }
+  .header-actions { display: flex; gap: 4px; flex-wrap: nowrap; }
+  button {
+    background: var(--btn-bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 5px; padding: 5px 7px; font-size: 11px; font-weight: 600;
+    cursor: pointer; touch-action: manipulation; white-space: nowrap;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.35; pointer-events: none; }
+  button.primary { background: var(--accent-dark); border-color: var(--accent); color: #fff; }
+  button.success { background: #059669; border-color: #34d399; color: #fff; }
+  button.warn { background: #b45309; border-color: #f59e0b; color: #fff; }
+  button.danger { background: #991b1b; border-color: #f87171; color: #fff; }
+
+  /* Section Tabs */
+  .section-bar {
+    display: flex; align-items: center; gap: 4px; padding: 4px 8px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    overflow-x: auto; flex-shrink: 0;
+  }
+  .sec-tab {
+    padding: 4px 8px; border-radius: 4px; font-size: 11px; white-space: nowrap;
+    background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+  }
+  .sec-tab.active {
+    background: var(--accent-dark); border-color: var(--accent); color: #fff;
+  }
+  .sec-tools { margin-left: auto; display: flex; gap: 3px; flex-shrink: 0; }
+
+  /* Preview Canvas Area */
+  .preview-wrap {
+    position: relative; height: 31dvh; min-height: 175px; background: #090d16;
+    border-bottom: 1px solid var(--border); overflow: hidden; flex-shrink: 0;
+    touch-action: none;
+  }
+  #previewSvg { width: 100%; height: 100%; display: block; }
+  .preview-hud {
+    position: absolute; top: 4px; left: 6px; right: 6px;
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none;
+  }
+  .hud-info {
+    background: rgba(15, 23, 42, 0.90); border: 1px solid var(--border);
+    padding: 3px 7px; border-radius: 4px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hud-btns { display: flex; gap: 4px; pointer-events: auto; flex-shrink: 0; }
+  .hud-btns button { padding: 3px 7px; font-size: 11px; background: rgba(30, 41, 59, 0.94); }
+
+  /* Editor Area */
+  .editor-area {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0;
+  }
+  .side-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .side-tab {
+    padding: 6px; text-align: center; font-weight: 700; font-size: 12px;
+    border-bottom: 3px solid transparent; color: var(--muted); cursor: pointer;
+  }
+  .side-tab.road.active { color: var(--road); border-bottom-color: var(--road); background: rgba(245,158,11,0.12); }
+  .side-tab.priv.active { color: var(--priv); border-bottom-color: var(--priv); background: rgba(16,185,129,0.12); }
+
+  .item-list {
+    flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; min-height: 55px;
+  }
+  .seg-card {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 5px;
+    padding: 6px 8px; gap: 6px;
+  }
+  .seg-card.editing { border-color: var(--accent); background: #172554; box-shadow: 0 0 0 1px var(--accent); }
+  .seg-card.insert-after { border-bottom: 3px solid #34d399; }
+  .seg-idx {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--panel-light);
+    display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0;
+  }
+  .seg-main { flex: 1; min-width: 0; cursor: pointer; }
+  .seg-val { font-family: monospace; font-size: 13px; font-weight: 700; color: #fff; }
+  .seg-type { font-size: 12px; color: var(--accent); margin-left: 6px; }
+  .seg-sub { font-size: 10px; color: var(--muted); }
+  .seg-ops { display: flex; gap: 3px; flex-shrink: 0; }
+  .seg-ops button { padding: 4px 6px; font-size: 11px; }
+
+  /* Collapsed Dock Bar */
+  .dock-collapsed-bar {
+    background: #131c2e; border-top: 1px solid var(--border);
+    padding: 7px 8px calc(8px + env(safe-area-inset-bottom));
+    display: flex; gap: 6px; align-items: center; flex-shrink: 0;
+  }
+  .dock-collapsed-bar button.open-btn {
+    flex: 1; padding: 9px; font-size: 13px; background: #059669; border-color: #34d399; color: #fff;
+  }
+
+  /* Expanded Input Dock */
+  .input-dock {
+    background: #131c2e; border-top: 1px solid var(--border);
+    padding: 5px 8px calc(6px + env(safe-area-inset-bottom)); flex-shrink: 0;
+  }
+  .mode-banner {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; color: #7dd3fc; margin-bottom: 4px; gap: 4px;
+  }
+  .calc-mode-switch {
+    display: flex; gap: 2px; background: var(--bg); padding: 2px; border-radius: 5px; border: 1px solid var(--border);
+  }
+  .calc-mode-btn {
+    padding: 2px 6px; font-size: 10px; border: none; background: transparent; color: var(--muted); border-radius: 3px;
+  }
+  .calc-mode-btn.active {
+    background: var(--accent-dark); color: #fff;
+  }
+  .input-row {
+    display: flex; gap: 4px; align-items: center; margin-bottom: 4px;
+  }
+  .type-box {
+    width: 106px; flex-shrink: 0;
+  }
+  .type-box input {
+    padding: 5px 6px; font-size: 12px; font-weight: 600;
+  }
+  .disp-box {
+    flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 5px;
+    padding: 5px 6px; font-family: monospace; font-size: 13px; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center; min-width: 0;
+  }
+  .disp-box.active { border-color: var(--accent); background: #0c192c; box-shadow: inset 0 0 0 1px var(--accent); }
+  .disp-box.overwrite .disp-val {
+    background: rgba(56, 189, 248, 0.28);
+    padding: 0 3px;
+    border-radius: 3px;
+  }
+  .disp-label { font-size: 10px; color: var(--muted); font-family: sans-serif; white-space: nowrap; }
+  .hyp-preview-line {
+    font-size: 10px; color: #34d399; font-family: monospace; margin-bottom: 3px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  /* 2-Row Grid Chips */
+  .chips-grid {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-bottom: 4px;
+  }
+  .chip {
+    padding: 4px 2px; border-radius: 4px; font-size: 10px; text-align: center;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+  }
+  .chip.selected { background: var(--accent-dark); border-color: var(--accent); color: #fff; }
+
+  /* 5-Column Calculator-Aligned Keypad */
+  .keypad {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+  }
+  .keypad button { padding: 7px 2px; font-size: 14px; font-weight: 700; }
+  .keypad button.op-l { background: #1e3a5f; color: #7dd3fc; font-size: 12px; }
+  .keypad button.op-sign { background: #312e81; color: #c7d2fe; font-size: 15px; }
+  .keypad button.op-tab { background: #0369a1; border-color: #38bdf8; color: #fff; font-size: 12px; }
+  .keypad button.op-dot { font-size: 16px; background: #1e293b; }
+  .keypad button.op-add { background: #059669; border-color: #34d399; color: #fff; font-size: 13px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+    display: none; align-items: center; justify-content: center; padding: 12px; z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    width: 100%; max-width: 540px; max-height: 90dvh; display: flex; flex-direction: column;
+  }
+  .modal-head {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; font-weight: 700;
+  }
+  .modal-body { padding: 12px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .modal-foot {
+    padding: 10px 14px; border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+  input[type="text"], input[type="number"], select {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 5px; padding: 6px 8px; font-size: 13px;
+  }
+  .layer-row {
+    display: grid; grid-template-columns: 24px 1fr 100px 64px; gap: 6px; align-items: center;
+    background: var(--bg); padding: 6px 8px; border-radius: 5px; border: 1px solid var(--border);
+  }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  label.chk { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">道路境界断面 <span class="badge">v2.0</span></div>
+    <div class="header-actions">
+      <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
+      <button onclick="exportJSON()">保存</button>
+      <button onclick="document.getElementById('jsonFile').click()">読込</button>
+      <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)">
+      <button class="primary" onclick="openDxfModal()">DXF出力</button>
+    </div>
+  </header>
+
+  <div class="section-bar" id="sectionBar"></div>
+
+  <div class="preview-wrap" id="previewWrap">
+    <svg id="previewSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="preview-hud">
+      <div class="hud-info" id="hudInfo"></div>
+      <div class="hud-btns">
+        <button onclick="toggleFlip()">⇄ 反転</button>
+        <button onclick="resetView()">全体</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="editor-area">
+    <div class="side-tabs" id="sideTabs"></div>
+    <div class="item-list" id="itemList"></div>
+
+    <!-- Collapsed Dock Bar -->
+    <div class="dock-collapsed-bar" id="dockCollapsedBar">
+      <button class="open-btn" onclick="openInputDock()">＋ 新規区間を追加（テンキー展開）</button>
+    </div>
+
+    <!-- Expanded Input Dock -->
+    <div class="input-dock" id="inputDock" style="display:none;">
+      <div class="mode-banner">
+        <span id="modeLabel">新規追加（境界側から外側へ）</span>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <div class="calc-mode-switch">
+            <button class="calc-mode-btn active" id="btnModeNormal" onclick="setInputMode('normal')">通常(水/高)</button>
+            <button class="calc-mode-btn" id="btnModeHyp" onclick="setInputMode('hyp')">斜辺計算</button>
+          </div>
+          <button style="padding:2px 6px; font-size:10px;" onclick="closeInputDock()">▼収納</button>
+        </div>
+      </div>
+
+      <!-- Normal Input Row -->
+      <div class="input-row" id="normalInputRow">
+        <div class="type-box">
+          <input type="text" id="inputType" value="" placeholder="構造物名" oninput="onTypeInputChange()">
+        </div>
+        <div class="disp-box active" id="boxDx" onclick="setFocusField('dx')">
+          <span class="disp-label">水平(m)</span>
+          <span class="disp-val" id="valDx">---</span>
+        </div>
+        <div class="disp-box" id="boxDy" onclick="setFocusField('dy')">
+          <span class="disp-label">高低差</span>
+          <span class="disp-val" id="valDy">L</span>
+        </div>
+      </div>
+
+      <!-- Hypotenuse Input Row -->
+      <div id="hypInputSection" style="display:none;">
+        <div class="input-row">
+          <div class="type-box" style="width:94px;">
+            <input type="text" id="inputTypeHyp" value="" placeholder="構造物名" oninput="syncHypType(this.value)">
+          </div>
+          <div class="disp-box active" id="boxHypL" onclick="setFocusField('hypL')">
+            <span class="disp-label">斜辺L</span>
+            <span class="disp-val" id="valHypL">---</span>
+          </div>
+          <div class="disp-box" id="boxHypSub" onclick="setFocusField('hypSub')">
+            <span class="disp-label" id="lblHypSub">高低差</span>
+            <span class="disp-val" id="valHypSub">---</span>
+          </div>
+          <button style="padding:5px 6px; font-size:10px;" onclick="toggleHypSubType()" title="既知の辺を高さと水平で切替">高⇔水</button>
+        </div>
+        <div class="hyp-preview-line" id="hypCalcPreview">
+          <span>斜辺長と高低差(または水平)を入力してください</span>
+        </div>
+      </div>
+
+      <div class="chips-grid" id="structChips"></div>
+
+      <!-- 電卓準拠配列（0・小数点・⌫を下段に配置＋「次へ ⇥」タブ送りボタン実装） -->
+      <div class="keypad">
+        <button onclick="pressKey('7')">7</button>
+        <button onclick="pressKey('8')">8</button>
+        <button onclick="pressKey('9')">9</button>
+        <button class="op-l" onclick="pressSpecial('L')">L (0)</button>
+        <button class="op-l" onclick="pressQuickDx('0')">幅0</button>
+
+        <button onclick="pressKey('4')">4</button>
+        <button onclick="pressKey('5')">5</button>
+        <button onclick="pressKey('6')">6</button>
+        <button class="op-sign" onclick="pressSpecial('+')">+</button>
+        <button class="op-sign" onclick="pressSpecial('-')">-</button>
+
+        <button onclick="pressKey('1')">1</button>
+        <button onclick="pressKey('2')">2</button>
+        <button onclick="pressKey('3')">3</button>
+        <button class="op-tab" style="grid-column: span 2;" onclick="advanceFocus()">次へ ⇥</button>
+
+        <button onclick="pressKey('0')">0</button>
+        <button class="op-dot" onclick="pressKey('.')">.</button>
+        <button onclick="pressBackspace()">⌫</button>
+        <button class="warn" onclick="clearCurrentInput()">クリア</button>
+        <button id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">取消</button>
+        <button id="commitBtn" class="op-add" onclick="commitSegment()">追加</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DXF Export Modal -->
+<div class="modal-backdrop" id="dxfModal">
+  <div class="modal">
+    <div class="modal-head">
+      <span>DXF図面エクスポート設定（メートル単位）</span>
+      <button onclick="closeModal('dxfModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div>
+          <label style="font-size:11px; color:var(--muted);">ファイル名</label>
+          <input type="text" id="dxfFileName" value="道路境界断面図.dxf">
+        </div>
+        <div>
+          <label style="font-size:11px; color:var(--muted);">文字コード</label>
+          <select id="dxfEncoding" onchange="syncOptionsFromUI()">
+            <option value="sjis" selected>Shift-JIS（国産CAD標準）</option>
+            <option value="utf8">UTF-8（最新AutoCAD等）</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:11px; color:var(--muted);">文字高さ (m)</label>
+          <input type="number" id="dxfTextHeight" value="0.12" step="0.01" min="0.03" onchange="syncOptionsFromUI(); renderPreview();">
+        </div>
+        <div>
+          <label style="font-size:11px; color:var(--muted);">垂直寸法を出す最小高低差(m)</label>
+          <input type="number" id="optMinVertDim" value="0.05" step="0.01" min="0" onchange="syncOptionsFromUI(); renderPreview();">
+        </div>
+      </div>
+      <label class="chk">
+        <input type="checkbox" id="optCleanLabel" checked onchange="syncOptionsFromUI(); renderAll();">
+        「天端」を非表示にし、先頭の「以下」を削除する
+      </label>
+      <label class="chk">
+        <input type="checkbox" id="optBoundaryLine" checked onchange="syncOptionsFromUI();">
+        官民境界位置（X=0）に一点鎖線の基準補助線を出力する
+      </label>
+      <div style="font-size:12px; font-weight:700; margin-top:4px;">レイヤ・色分け・出力ON/OFF</div>
+      <div id="layerSettings"></div>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('dxfModal')">閉じる</button>
+      <button class="success" onclick="downloadDXF()">DXFダウンロード</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. Shift-JIS (CP932) 逆引きエンコーダ自動構築
+// ==========================================
+const SJIS_MAP = new Map();
+(function initShiftJISMap() {
+  try {
+    const decoder = new TextDecoder('shift_jis');
+    for (let b = 0xA1; b <= 0xDF; b++) {
+      const ch = decoder.decode(new Uint8Array([b]));
+      if (ch && ch !== '\uFFFD' && !SJIS_MAP.has(ch)) SJIS_MAP.set(ch, [b]);
+    }
+    const ranges = [[0x81, 0x9F], [0xE0, 0xEA]];
+    for (const [start, end] of ranges) {
+      for (let b1 = start; b1 <= end; b1++) {
+        for (let b2 = 0x40; b2 <= 0xFC; b2++) {
+          if (b2 === 0x7F) continue;
+          const ch = decoder.decode(new Uint8Array([b1, b2]));
+          if (ch && ch !== '\uFFFD' && !SJIS_MAP.has(ch)) {
+            SJIS_MAP.set(ch, [b1, b2]);
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('Shift-JIS map init fallback', e);
+  }
+})();
+
+function encodeStringBytes(str, encoding) {
+  if (encoding === 'utf8') return new TextEncoder().encode(str);
+  const out = [];
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    if (code <= 0x7F) {
+      out.push(code);
+    } else {
+      const mapped = SJIS_MAP.get(str[i]);
+      if (mapped) {
+        for (let k = 0; k < mapped.length; k++) out.push(mapped[k]);
+      } else {
+        out.push(0x3F);
+      }
+    }
+  }
+  return new Uint8Array(out);
+}
+
+// ==========================================
+// 2. アプリ状態管理
+// ==========================================
+const STORAGE_KEY = 'road_boundary_section_state_v20';
+
+const DEFAULT_STRUCTURES = [
+  'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
+  'CB', '擁壁', '間知BL', '法面', '土', '張コン'
+];
+
+function migrateStructureName(name) {
+  if (name === '重力式擁壁') return '擁壁';
+  if (name === '以下宅地') return '張コン';
+  return name;
+}
+
+function createDefaultState() {
+  return {
+    activeSectionIdx: 0,
+    activeSide: 'road',
+    flipped: false,
+    recentStructures: [...DEFAULT_STRUCTURES],
+    options: {
+      textHeight: 0.12,
+      minVertDim: 0.05,
+      cleanLabel: true,
+      boundaryLine: true,
+      encoding: 'sjis'
+    },
+    sections: [
+      {
+        name: '測点1',
+        road: [
+          { dx: 4.50, dyType: '-', dyVal: 0.09, type: 'AS車道' },
+          { dx: 0.30, dyType: '-', dyVal: 0.02, type: 'L型側溝' },
+          { dx: 0.15, dyType: '+', dyVal: 0.15, type: 'L型側溝' },
+          { dx: 1.80, dyType: '+', dyVal: 0.03, type: 'AS歩道' },
+          { dx: 0,    dyType: '+', dyVal: 0.12, type: '地先境界B' },
+          { dx: 0.12, dyType: 'L', dyVal: 0,    type: 'ブロック天端' },
+          { dx: 0.80, dyType: 'L', dyVal: 0,    type: '以下土' }
+        ],
+        private: [
+          { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝' },
+          { dx: 0,    dyType: '-', dyVal: 0.35, type: 'U字溝' },
+          { dx: 0.30, dyType: 'L', dyVal: 0,    type: 'U字溝' },
+          { dx: 0,    dyType: '+', dyVal: 0.35, type: 'U字溝' },
+          { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝天端' },
+          { dx: 0.45, dyType: '+', dyVal: 1.25, type: '擁壁', hypNote: '斜辺1.33' },
+          { dx: 0.25, dyType: 'L', dyVal: 0,    type: '擁壁天端' },
+          { dx: 0,    dyType: '+', dyVal: 0.20, type: 'フェンス基礎' },
+          { dx: 1.50, dyType: 'L', dyVal: 0,    type: '張コン' }
+        ]
+      }
+    ],
+    layers: [
+      { key: 'surface', enabled: true, name: 'DANMEN_LINE', label: '断面折れ線', color: 7 },
+      { key: 'dimH',    enabled: true, name: 'SUNPOU_H',    label: '水平寸法(上)', color: 2 },
+      { key: 'dimV',    enabled: true, name: 'SUNPOU_V',    label: '垂直寸法(高)', color: 4 },
+      { key: 'text',    enabled: true, name: 'MOJI_NAME',   label: '構造物名・境界破線', color: 1 }
+    ]
+  };
+}
+
+let state = (function loadSavedState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('road_boundary_section_state_v19');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
+        const def = createDefaultState();
+        const merged = Object.assign(def, parsed);
+        merged.options = Object.assign(def.options, parsed.options || {});
+        const rec = Array.isArray(parsed.recentStructures) ? parsed.recentStructures.map(migrateStructureName) : [...DEFAULT_STRUCTURES];
+        merged.recentStructures = Array.from(new Set([...rec, ...DEFAULT_STRUCTURES]));
+        merged.sections.forEach(sec => {
+          (sec.road || []).forEach(s => { s.type = migrateStructureName(s.type); });
+          (sec.private || []).forEach(s => { s.type = migrateStructureName(s.type); });
+        });
+        merged.layers = (merged.layers || def.layers).filter(l => l.key !== 'structure');
+        merged.activeSectionIdx = Math.min(merged.activeSectionIdx || 0, merged.sections.length - 1);
+        return merged;
+      }
+    }
+  } catch (e) {}
+  return createDefaultState();
+})();
+
+function saveStateToLocal() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {}
+}
+
+function applyOptionsToUI() {
+  if (!state.options) return;
+  document.getElementById('dxfTextHeight').value = state.options.textHeight;
+  document.getElementById('optMinVertDim').value = state.options.minVertDim;
+  document.getElementById('optCleanLabel').checked = state.options.cleanLabel;
+  document.getElementById('optBoundaryLine').checked = state.options.boundaryLine;
+  document.getElementById('dxfEncoding').value = state.options.encoding;
+}
+
+function syncOptionsFromUI() {
+  state.options.textHeight = parseFloat(document.getElementById('dxfTextHeight').value) || 0.12;
+  state.options.minVertDim = parseFloat(document.getElementById('optMinVertDim').value) ?? 0.05;
+  state.options.cleanLabel = document.getElementById('optCleanLabel').checked;
+  state.options.boundaryLine = document.getElementById('optBoundaryLine').checked;
+  state.options.encoding = document.getElementById('dxfEncoding').value;
+  saveStateToLocal();
+}
+
+let formState = {
+  dockOpen: false,
+  calcMode: 'normal',
+  focus: 'dx',
+  overwritePending: false, // フォーカス直後に入力したら既存数値を上書きするフラグ
+  dxStr: '',
+  dyStr: 'L',
+  hypLStr: '',
+  hypSubType: 'dy',
+  hypSubStr: '',
+  editingIdx: null,
+  insertAfterIdx: null
+};
+
+let viewTransform = { scale: 1, tx: 0, ty: 0, initialized: false };
+
+// ==========================================
+// 3. 斜辺計算＆ジオメトリ配置エンジン
+// ==========================================
+function round2Floor(val) {
+  return Math.floor(Math.abs(val) * 100 + 1e-9) / 100;
+}
+
+function computeHypotenuseResult() {
+  const L = parseFloat(formState.hypLStr);
+  if (isNaN(L) || L <= 0) return { valid: false, msg: '斜辺長Lを入力してください' };
+
+  const rawSub = (formState.hypSubStr || '').trim().toUpperCase();
+  if (rawSub === '' || rawSub === '+' || rawSub === '-') {
+    return { valid: false, msg: formState.hypSubType === 'dy' ? '高低差(±)を入力してください' : '水平距離を入力してください' };
+  }
+
+  if (formState.hypSubType === 'dy') {
+    let dyType = '+', dyVal = 0;
+    if (rawSub === 'L') {
+      dyType = 'L'; dyVal = 0;
+    } else if (rawSub.startsWith('-')) {
+      dyType = '-'; dyVal = Math.abs(parseFloat(rawSub.slice(1)));
+    } else {
+      dyType = '+'; dyVal = Math.abs(parseFloat(rawSub.replace(/^\+/, '')));
+    }
+    if (isNaN(dyVal)) return { valid: false, msg: '高低差の数値が不正です' };
+    if (dyVal > L) return { valid: false, msg: `エラー: 高低差(${dyVal}m)が斜辺L(${L}m)を超えています` };
+    if (dyVal === 0) dyType = 'L';
+    const dx = round2Floor(Math.sqrt(Math.max(0, L * L - dyVal * dyVal)));
+    return {
+      valid: true,
+      dx,
+      dyType,
+      dyVal,
+      hypNote: `斜辺${fmtNum(L)}/高${dyType === 'L' ? 'L' : dyType + fmtNum(dyVal)}`,
+      msg: `自動算出 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}`
+    };
+  } else {
+    let sign = '+';
+    let numPart = rawSub;
+    if (rawSub.startsWith('-')) { sign = '-'; numPart = rawSub.slice(1); }
+    else if (rawSub.startsWith('+')) { sign = '+'; numPart = rawSub.slice(1); }
+    const dx = Math.abs(parseFloat(numPart));
+    if (isNaN(dx)) return { valid: false, msg: '水平距離の数値が不正です' };
+    if (dx > L) return { valid: false, msg: `エラー: 水平(${dx}m)が斜辺L(${L}m)を超えています` };
+    const dyVal = round2Floor(Math.sqrt(Math.max(0, L * L - dx * dx)));
+    const dyType = dyVal === 0 ? 'L' : sign;
+    return {
+      valid: true,
+      dx,
+      dyType,
+      dyVal,
+      hypNote: `斜辺${fmtNum(L)}/水${fmtNum(dx)}`,
+      msg: `自動算出 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}`
+    };
+  }
+}
+
+function formatLabelText(raw) {
+  if (!raw) return '';
+  let s = raw.trim();
+  const clean = state.options ? state.options.cleanLabel : true;
+  if (clean) {
+    if (s.includes('天端')) return '';
+    s = s.replace(/^以下/, '');
+  }
+  return s;
+}
+
+function estimateTextWidth(str, unitH) {
+  let units = 0;
+  for (let i = 0; i < str.length; i++) {
+    units += str.charCodeAt(i) <= 0x7F ? 0.65 : 1.12;
+  }
+  return units * unitH;
+}
+
+function getSignedDy(seg) {
+  if (seg.dyType === 'L' || seg.dyVal === 0) return 0;
+  return seg.dyType === '+' ? Math.abs(seg.dyVal) : -Math.abs(seg.dyVal);
+}
+
+function fmtNum(n) {
+  const r = Math.round(n * 1000) / 1000;
+  return r.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+}
+
+function fmtDimVal(n) {
+  return (Math.round(Math.abs(n) * 1000) / 1000).toFixed(2);
+}
+
+function getDraftSegmentIfValid() {
+  if (!formState.dockOpen || formState.editingIdx !== null) return null;
+  const type = (document.getElementById('inputType')?.value || '').trim() || '構造物';
+  if (formState.calcMode === 'hyp') {
+    const res = computeHypotenuseResult();
+    if (!res.valid) return null;
+    if (res.dx === 0 && res.dyVal === 0) return null;
+    return { dx: res.dx, dyType: res.dyType, dyVal: res.dyVal, type, isDraft: true };
+  }
+  if (formState.dxStr === '' && formState.dyStr === 'L') return null;
+  const dx = parseFloat(formState.dxStr || '0');
+  if (isNaN(dx) || dx < 0) return null;
+  let dyType = 'L', dyVal = 0;
+  const raw = (formState.dyStr || 'L').toUpperCase();
+  if (raw !== 'L' && raw !== '+' && raw !== '-') {
+    if (raw.startsWith('-')) { dyType = '-'; dyVal = Math.abs(parseFloat(raw.slice(1))) || 0; }
+    else { dyType = '+'; dyVal = Math.abs(parseFloat(raw.replace(/^\+/, ''))) || 0; }
+    if (dyVal === 0) dyType = 'L';
+  }
+  if (dx === 0 && dyVal === 0) return null;
+  return { dx, dyType, dyVal, type, isDraft: true };
+}
+
+function computeSectionGeometry(section, flipped, includeDraft = false, effectiveTextH = null) {
+  const dxfTxtH = state.options?.textHeight || 0.12;
+  const txtH = effectiveTextH || dxfTxtH;
+  const minVertDim = state.options?.minVertDim ?? 0.05;
+
+  const surfaceLines = [];
+  const draftLines = [];
+  const dimH = [];
+  const dimV = [];
+  const labels = [];
+  const structDividers = [];
+
+  const sides = flipped
+    ? [{ key: 'private', dirX: -1 }, { key: 'road', dirX: 1 }]
+    : [{ key: 'road', dirX: -1 }, { key: 'private', dirX: 1 }];
+
+  let minX = 0, maxX = 0, minY = 0, maxY = 0;
+  const trackPt = (x, y) => {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  };
+
+  const draftSeg = includeDraft ? getDraftSegmentIfValid() : null;
+
+  const sideRuns = [];
+  for (const side of sides) {
+    let list = [...(section[side.key] || [])];
+    if (draftSeg && side.key === state.activeSide) {
+      if (formState.insertAfterIdx !== null) {
+        list.splice(formState.insertAfterIdx + 1, 0, draftSeg);
+      } else {
+        list.push(draftSeg);
+      }
+    }
+    let cx = 0, cy = 0;
+    const pts = [];
+    for (let i = 0; i < list.length; i++) {
+      const seg = list[i];
+      const dx = Math.max(0, Number(seg.dx) || 0);
+      const dy = getSignedDy(seg);
+      const nx = cx + side.dirX * dx;
+      const ny = cy + dy;
+      pts.push({ seg, i, x0: cx, y0: cy, x1: nx, y1: ny, dx, dy, dirX: side.dirX });
+      trackPt(nx, ny);
+      cx = nx;
+      cy = ny;
+    }
+    sideRuns.push({ side, pts });
+  }
+
+  for (const run of sideRuns) {
+    const pts = run.pts;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const next = pts[i + 1];
+      const prev = pts[i - 1];
+      const t = (p.seg.type || '').trim();
+
+      if (p.seg.isDraft) {
+        draftLines.push({ x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 });
+        continue;
+      }
+
+      if (p.dx > 0 || Math.abs(p.dy) > 0) {
+        surfaceLines.push({ x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 });
+      }
+
+      if (p.dx > 0) {
+        dimH.push({
+          x1: Math.min(p.x0, p.x1),
+          y1: p.x0 < p.x1 ? p.y0 : p.y1,
+          x2: Math.max(p.x0, p.x1),
+          y2: p.x0 < p.x1 ? p.y1 : p.y0,
+          val: p.dx,
+          tier: 0,
+          textX: 0
+        });
+      }
+
+      if (Math.abs(p.dy) >= Math.max(0.0001, minVertDim)) {
+        let refX, offDir, offMag;
+        if (p.dx === 0) {
+          refX = p.x0;
+          if (p.dy < 0) {
+            offDir = p.dirX;
+            offMag = Math.min(0.22, (next && next.dx > 0) ? next.dx * 0.45 : 0.22);
+          } else {
+            offDir = -p.dirX;
+            offMag = Math.min(0.22, (prev && prev.dx > 0) ? prev.dx * 0.45 : 0.22);
+          }
+          if (offMag < 0.08) {
+            offDir = p.dirX;
+            offMag = 0.22;
+          }
+        } else {
+          refX = p.x1;
+          offDir = -p.dirX;
+          offMag = Math.min(0.26, p.dx * 0.35);
+        }
+        dimV.push({
+          x1: refX,
+          y1: Math.min(p.y0, p.y1),
+          x2: refX,
+          y2: Math.max(p.y0, p.y1),
+          val: Math.abs(p.dy),
+          offDir,
+          offsetX: offDir * offMag
+        });
+      }
+
+      const lbl = formatLabelText(t);
+      if (lbl) {
+        const prevSame = prev && !prev.seg.isDraft && formatLabelText((prev.seg.type || '').trim()) === lbl;
+        if (!prevSame) {
+          let endX = p.x1;
+          let endY = p.y1;
+          for (let k = i + 1; k < pts.length; k++) {
+            if (pts[k].seg.isDraft) break;
+            if (formatLabelText((pts[k].seg.type || '').trim()) === lbl) {
+              endX = pts[k].x1;
+              endY = pts[k].y1;
+            } else {
+              break;
+            }
+          }
+          const spanW = Math.abs(endX - p.x0);
+          const baseX = spanW > 0 ? (p.x0 + endX) / 2 : (p.x0 + p.dirX * 0.22);
+          labels.push({
+            x: baseX,
+            xStart: p.x0,
+            yStart: p.y0,
+            xEnd: endX,
+            yEnd: endY,
+            y: 0,
+            text: lbl,
+            width: spanW,
+            row: 0
+          });
+        }
+      }
+    }
+  }
+
+  dimH.sort((a, b) => a.x1 - b.x1);
+  const dimPlaced = [];
+  for (let i = 0; i < dimH.length; i++) {
+    const d = dimH[i];
+    const wText = estimateTextWidth(fmtDimVal(d.val), txtH) + txtH * 1.3;
+    const mid = (d.x1 + d.x2) / 2;
+    d.textX = mid;
+    const spanLeft = Math.min(d.x1, mid - wText / 2);
+    const spanRight = Math.max(d.x2, mid + wText / 2);
+
+    let tier = 0;
+    while (dimPlaced.some(p => p.tier === tier && !(spanRight <= p.left || spanLeft >= p.right))) {
+      tier++;
+    }
+    d.tier = tier;
+    dimPlaced.push({ left: spanLeft, right: spanRight, tier });
+  }
+  const maxDimTier = dimH.reduce((m, d) => Math.max(m, d.tier), 0);
+  const dimBaseY = maxY + Math.max(0.32, txtH * 2.2);
+  const tierStep = Math.max(0.24, txtH * 1.85);
+  dimH.forEach(d => {
+    d.dimY = dimBaseY + d.tier * tierStep;
+  });
+
+  dimV.sort((a, b) => (a.x1 + a.offsetX) - (b.x1 + b.offsetX));
+  for (let i = 1; i < dimV.length; i++) {
+    const cur = dimV[i];
+    for (let j = 0; j < i; j++) {
+      const prevD = dimV[j];
+      const sameX = Math.abs((cur.x1 + cur.offsetX) - (prevD.x1 + prevD.offsetX)) < txtH * 2.3;
+      const overlapY = !(cur.y2 <= prevD.y1 - 0.04 || cur.y1 >= prevD.y2 + 0.04);
+      if (sameX && overlapY) {
+        cur.offsetX += cur.offDir * (txtH * 2.4);
+      }
+    }
+  }
+
+  labels.sort((a, b) => a.x - b.x);
+  const lblPlaced = [];
+  const labelBaseY = minY - Math.max(0.30, txtH * 2.1);
+  const rowStep = Math.max(0.22, txtH * 1.75);
+  for (let i = 0; i < labels.length; i++) {
+    const lb = labels[i];
+    const wText = estimateTextWidth(lb.text, txtH) + txtH * 1.0;
+    const left = lb.x - wText / 2;
+    const right = lb.x + wText / 2;
+    let row = 0;
+    while (lblPlaced.some(p => p.row === row && !(right <= p.left || left >= p.right))) {
+      row++;
+    }
+    lb.row = row;
+    lb.y = labelBaseY - row * rowStep;
+    lblPlaced.push({ left, right, row });
+
+    const dividerBottomY = lb.y - txtH * 0.25;
+    if (lb.width > 0.001) {
+      if (Math.abs(lb.xStart) > 0.001) {
+        structDividers.push({ x: lb.xStart, yTop: lb.yStart - 0.03, yBot: dividerBottomY });
+      }
+      if (Math.abs(lb.xEnd) > 0.001) {
+        structDividers.push({ x: lb.xEnd, yTop: lb.yEnd - 0.03, yBot: dividerBottomY });
+      }
+    } else {
+      if (Math.abs(lb.xStart) > 0.001) {
+        structDividers.push({ x: lb.xStart, yTop: Math.min(lb.yStart, lb.yEnd) - 0.03, yBot: dividerBottomY });
+      }
+    }
+  }
+
+  const mergedDividers = [];
+  for (const dv of structDividers) {
+    const existing = mergedDividers.find(m => Math.abs(m.x - dv.x) < 0.005);
+    if (existing) {
+      existing.yTop = Math.max(existing.yTop, dv.yTop);
+      existing.yBot = Math.min(existing.yBot, dv.yBot);
+    } else {
+      mergedDividers.push({ ...dv });
+    }
+  }
+
+  const maxLblRow = labels.reduce((m, l) => Math.max(m, l.row), 0);
+
+  const totalRoad = (section.road || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
+  const totalPriv = (section.private || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
+
+  const topBound = dimBaseY + maxDimTier * tierStep + txtH * 3.0;
+  const botBound = labelBaseY - maxLblRow * rowStep - txtH * 1.5;
+
+  return {
+    surfaceLines, draftLines, dimH, dimV, labels, structDividers: mergedDividers, txtH,
+    bounds: {
+      minX: minX - 0.75,
+      maxX: maxX + 0.75,
+      minY: botBound,
+      maxY: topBound
+    },
+    totals: { road: totalRoad, priv: totalPriv, all: totalRoad + totalPriv }
+  };
+}
+
+// ==========================================
+// 4. 全測点1図面統合 SVGプレビュー描画
+// ==========================================
+function renderPreview() {
+  const svg = document.getElementById('previewSvg');
+  const rect = svg.getBoundingClientRect();
+  const sw = rect.width || 360;
+  const sh = rect.height || 185;
+
+  const buildComposite = (effH) => {
+    const items = [];
+    let cursorTopY = 0;
+    let allMinX = -2, allMaxX = 2, allMaxY = 0, allMinY = 0;
+
+    state.sections.forEach((sec, idx) => {
+      const geo = computeSectionGeometry(sec, state.flipped, idx === state.activeSectionIdx, effH);
+      const offsetY = idx === 0 ? 0 : (cursorTopY - geo.bounds.maxY);
+      const topY = geo.bounds.maxY + offsetY;
+      const botY = geo.bounds.minY + offsetY;
+
+      if (idx === 0) {
+        allMinX = geo.bounds.minX;
+        allMaxX = geo.bounds.maxX;
+        allMaxY = topY;
+      } else {
+        allMinX = Math.min(allMinX, geo.bounds.minX);
+        allMaxX = Math.max(allMaxX, geo.bounds.maxX);
+      }
+      allMinY = botY;
+
+      items.push({ sec, idx, geo, offsetY, topY, botY });
+      cursorTopY = botY - 0.75;
+    });
+
+    return { items, minX: allMinX, maxX: allMaxX, minY: allMinY, maxY: allMaxY };
+  };
+
+  if (!viewTransform.initialized) {
+    const activeSec = state.sections[state.activeSectionIdx];
+    const rawActive = computeSectionGeometry(activeSec, state.flipped, true, 0.14);
+    const w0 = Math.max(2, rawActive.bounds.maxX - rawActive.bounds.minX);
+    const h0 = Math.max(1.5, rawActive.bounds.maxY - rawActive.bounds.minY);
+    const sc0 = Math.min((sw - 20) / w0, (sh - 34) / h0);
+    const screenEffH = Math.max(0.11, 10.0 / Math.max(15, sc0));
+
+    const fitComp = buildComposite(screenEffH);
+    const activeItem = fitComp.items[state.activeSectionIdx] || fitComp.items[0];
+    const b = activeItem.geo.bounds;
+    const w = Math.max(2, b.maxX - b.minX);
+    const h = Math.max(1.5, b.maxY - b.minY);
+    const sc = Math.min((sw - 20) / w, (sh - 36) / h);
+
+    viewTransform.scale = sc;
+    viewTransform.tx = sw / 2 - ((b.minX + b.maxX) / 2) * sc;
+    viewTransform.ty = sh / 2 + ((activeItem.topY + activeItem.botY) / 2) * sc + 12;
+    viewTransform.initialized = true;
+  }
+
+  const s = viewTransform.scale;
+  const screenEffH = Math.max(0.10, 10.0 / Math.max(12, s));
+  const comp = buildComposite(screenEffH);
+  const fontPx = Math.max(7.5, Math.min(11.5, s * screenEffH * 0.95));
+
+  const toX = x => x * s + viewTransform.tx;
+  const toY = y => -y * s + viewTransform.ty;
+
+  let out = '';
+
+  const bx = toX(0);
+  out += `<line x1="${bx}" y1="28" x2="${bx}" y2="${sh}" stroke="#f43f5e" stroke-width="1" stroke-dasharray="6,3,1,3" opacity="0.75"/>`;
+  out += `<text x="${bx + 4}" y="38" fill="#fda4af" font-size="10">境界</text>`;
+
+  const leftText = state.flipped ? '← 申請地側' : '← 道路側';
+  const rightText = state.flipped ? '道路側 →' : '申請地側 →';
+  out += `<text x="6" y="${sh - 6}" fill="#94a3b8" font-size="10">${leftText}</text>`;
+  out += `<text x="${sw - 6}" y="${sh - 6}" text-anchor="end" fill="#94a3b8" font-size="10">${rightText}</text>`;
+
+  for (const item of comp.items) {
+    const { sec, idx, geo, offsetY } = item;
+    const isActive = idx === state.activeSectionIdx;
+
+    const titleX = toX(geo.bounds.minX + 0.15);
+    const titleY = toY(geo.bounds.maxY + offsetY - 0.18);
+    out += `<text x="${titleX}" y="${titleY}" fill="${isActive ? '#38bdf8' : '#94a3b8'}" font-size="${fontPx + 0.5}" font-weight="700">${escapeHtml(sec.name)}</text>`;
+
+    out += `<circle cx="${bx}" cy="${toY(offsetY)}" r="${isActive ? '3.5' : '2.5'}" fill="#f43f5e" opacity="${isActive ? '1' : '0.6'}"/>`;
+
+    for (const l of geo.surfaceLines) {
+      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#ffffff" stroke-width="${isActive ? '2.4' : '1.8'}" stroke-linecap="round" opacity="${isActive ? '1' : '0.78'}"/>`;
+    }
+
+    for (const l of geo.draftLines) {
+      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5,3"/>`;
+    }
+
+    for (const d of geo.dimH) {
+      const x1 = toX(d.x1), x2 = toX(d.x2);
+      const y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY);
+      const dy = toY(d.dimY + offsetY);
+      out += `<line x1="${x1}" y1="${y1 - 3}" x2="${x1}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.7" opacity="0.5"/>`;
+      out += `<line x1="${x2}" y1="${y2 - 3}" x2="${x2}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.7" opacity="0.5"/>`;
+      out += `<line x1="${x1}" y1="${dy}" x2="${x2}" y2="${dy}" stroke="#facc15" stroke-width="1"/>`;
+      out += `<text x="${toX(d.textX)}" y="${dy - 2}" text-anchor="middle" fill="#fef08a" font-size="${fontPx}" font-family="monospace">${fmtDimVal(d.val)}</text>`;
+    }
+
+    for (const d of geo.dimV) {
+      const x = toX(d.x1);
+      const dx = toX(d.x1 + d.offsetX);
+      const y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY);
+      const midY = (y1 + y2) / 2;
+      const sgn = d.offsetX >= 0 ? 1 : -1;
+      out += `<line x1="${x}" y1="${y1}" x2="${dx + sgn * 2}" y2="${y1}" stroke="#38bdf8" stroke-width="0.7" opacity="0.6"/>`;
+      out += `<line x1="${x}" y1="${y2}" x2="${dx + sgn * 2}" y2="${y2}" stroke="#38bdf8" stroke-width="0.7" opacity="0.6"/>`;
+      out += `<line x1="${dx}" y1="${y1}" x2="${dx}" y2="${y2}" stroke="#38bdf8" stroke-width="1"/>`;
+      const tx = dx + sgn * (fontPx * 0.75);
+      out += `<text x="${tx}" y="${midY}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${tx} ${midY})" fill="#7dd3fc" font-size="${fontPx}" font-family="monospace">${fmtDimVal(d.val)}</text>`;
+    }
+
+    for (const dv of geo.structDividers) {
+      const dx = toX(dv.x);
+      out += `<line x1="${dx}" y1="${toY(dv.yTop + offsetY)}" x2="${dx}" y2="${toY(dv.yBot + offsetY)}" stroke="#fda4af" stroke-width="0.9" stroke-dasharray="3,2" opacity="0.8"/>`;
+    }
+
+    for (const lb of geo.labels) {
+      const lx = toX(lb.x), ly = toY(lb.y + offsetY);
+      out += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#fda4af" font-size="${fontPx}" font-weight="600">${escapeHtml(lb.text)}</text>`;
+    }
+  }
+
+  svg.innerHTML = out;
+
+  const activeSec = state.sections[state.activeSectionIdx];
+  const activeGeo = comp.items[state.activeSectionIdx]?.geo;
+  if (activeSec && activeGeo) {
+    document.getElementById('hudInfo').innerHTML =
+      `<b>${escapeHtml(activeSec.name)}</b>(${state.sections.length}断面)｜道:${fmtDimVal(activeGeo.totals.road)} 申:${fmtDimVal(activeGeo.totals.priv)} 計:${fmtDimVal(activeGeo.totals.all)}m`;
+  }
+}
+
+function resetView() {
+  viewTransform.initialized = false;
+  renderPreview();
+}
+
+(function setupCanvasGestures() {
+  const wrap = document.getElementById('previewWrap');
+  let dragging = false, lastX = 0, lastY = 0, lastDist = 0;
+
+  wrap.addEventListener('pointerdown', e => {
+    if (e.target.tagName === 'BUTTON') return;
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    viewTransform.tx += e.clientX - lastX;
+    viewTransform.ty += e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    renderPreview();
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+
+  wrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.15 : 0.87;
+    const rect = wrap.getBoundingClientRect();
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
+    viewTransform.tx = cx - (cx - viewTransform.tx) * factor;
+    viewTransform.ty = cy - (cy - viewTransform.ty) * factor;
+    viewTransform.scale *= factor;
+    renderPreview();
+  }, { passive: false });
+
+  wrap.addEventListener('touchmove', e => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      const t1 = e.touches[0], t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      if (lastDist > 0) {
+        const factor = dist / lastDist;
+        const rect = wrap.getBoundingClientRect();
+        const cx = (t1.clientX + t2.clientX) / 2 - rect.left;
+        const cy = (t1.clientY + t2.clientY) / 2 - rect.top;
+        viewTransform.tx = cx - (cx - viewTransform.tx) * factor;
+        viewTransform.ty = cy - (cy - viewTransform.ty) * factor;
+        viewTransform.scale *= factor;
+        renderPreview();
+      }
+      lastDist = dist;
+    }
+  }, { passive: false });
+  wrap.addEventListener('touchend', () => { lastDist = 0; });
+})();
+
+// ==========================================
+// 5. UIレンダリング＆テンキー操作（Tab送り＆上書きフォーカス対応）
+// ==========================================
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+function openInputDock() {
+  formState.dockOpen = true;
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
+  formState.overwritePending = true;
+  renderAll();
+}
+
+function closeInputDock() {
+  formState.dockOpen = false;
+  formState.editingIdx = null;
+  formState.insertAfterIdx = null;
+  formState.overwritePending = false;
+  renderAll();
+}
+
+function setInputMode(mode) {
+  formState.calcMode = mode;
+  if (mode === 'hyp') {
+    formState.focus = 'hypL';
+    document.getElementById('inputTypeHyp').value = document.getElementById('inputType').value;
+  } else {
+    formState.focus = 'dx';
+    document.getElementById('inputType').value = document.getElementById('inputTypeHyp').value;
+  }
+  formState.overwritePending = true;
+  syncInputDisplay();
+  renderPreview();
+}
+
+function toggleHypSubType() {
+  formState.hypSubType = formState.hypSubType === 'dy' ? 'dx' : 'dy';
+  formState.hypSubStr = '';
+  formState.focus = 'hypSub';
+  formState.overwritePending = true;
+  syncInputDisplay();
+  renderPreview();
+}
+
+function syncHypType(val) {
+  document.getElementById('inputType').value = val;
+  renderChips();
+  renderPreview();
+}
+
+function promoteRecentStructure(st) {
+  if (!st || st === '構造物') return;
+  const arr = state.recentStructures.filter(x => x !== st);
+  arr.unshift(st);
+  state.recentStructures = arr.slice(0, 18);
+}
+
+function renderSectionBar() {
+  const bar = document.getElementById('sectionBar');
+  let html = '';
+  state.sections.forEach((s, idx) => {
+    html += `<button class="sec-tab ${idx === state.activeSectionIdx ? 'active' : ''}" onclick="selectSection(${idx})">${escapeHtml(s.name)}</button>`;
+  });
+  html += `<button class="sec-tab" onclick="addSection()">＋断面</button>`;
+  html += `<div class="sec-tools">
+    <button onclick="duplicateSection()">複製</button>
+    <button onclick="renameSection()">名称</button>
+    ${state.sections.length > 1 ? `<button class="danger" onclick="deleteSection()">削除</button>` : ''}
+  </div>`;
+  bar.innerHTML = html;
+}
+
+function renderSideTabs() {
+  const sec = state.sections[state.activeSectionIdx];
+  const tabs = document.getElementById('sideTabs');
+  const roadPos = state.flipped ? '右' : '左';
+  const privPos = state.flipped ? '左' : '右';
+  tabs.innerHTML = `
+    <div class="side-tab road ${state.activeSide === 'road' ? 'active' : ''}" onclick="selectSide('road')">
+      道路側（${roadPos}・${sec.road.length}）
+    </div>
+    <div class="side-tab priv ${state.activeSide === 'private' ? 'active' : ''}" onclick="selectSide('private')">
+      申請地側（${privPos}・${sec.private.length}）
+    </div>
+  `;
+}
+
+function renderItemList() {
+  const sec = state.sections[state.activeSectionIdx];
+  const list = sec[state.activeSide];
+  const container = document.getElementById('itemList');
+  if (list.length === 0) {
+    container.innerHTML = `<div style="text-align:center; color:var(--muted); padding:18px; font-size:12px;">
+      区間がありません。「＋ 新規区間を追加」から境界(0,0)側より順に追加してください。
+    </div>`;
+    return;
+  }
+  container.innerHTML = list.map((seg, i) => {
+    const dyDisp = seg.dyType === 'L' ? 'L' : `${seg.dyType}${fmtNum(seg.dyVal)}`;
+    const outLbl = formatLabelText(seg.type);
+    const outNote = outLbl ? `図面文字:「${outLbl}」` : '文字非表示';
+    const hypTag = seg.hypNote ? ` [${escapeHtml(seg.hypNote)}]` : '';
+    const isEdit = formState.editingIdx === i;
+    const isInsAfter = formState.insertAfterIdx === i;
+    return `
+      <div class="seg-card ${isEdit ? 'editing' : ''} ${isInsAfter ? 'insert-after' : ''}">
+        <div class="seg-idx">${i + 1}</div>
+        <div class="seg-main" onclick="startEditSegment(${i})">
+          <div>
+            <span class="seg-val">${fmtNum(seg.dx)} / ${dyDisp}</span>
+            <span class="seg-type">${escapeHtml(seg.type)}</span>
+          </div>
+          <div class="seg-sub">${i === 0 ? '境界起点 → ' : ''}${outNote}${hypTag}</div>
+        </div>
+        <div class="seg-ops">
+          <button onclick="setInsertAfter(${i})">＋挿入</button>
+          <button onclick="moveSeg(${i}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button onclick="moveSeg(${i}, 1)" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="danger" onclick="removeSeg(${i})">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderChips() {
+  const curType = document.getElementById('inputType').value.trim();
+  const wrap = document.getElementById('structChips');
+  const top12 = state.recentStructures.slice(0, 12);
+  wrap.innerHTML = top12.map(st =>
+    `<button class="chip ${curType === st ? 'selected' : ''}" onclick="selectChip('${st}')">${st}</button>`
+  ).join('');
+}
+
+function syncInputDisplay() {
+  const collapsedBar = document.getElementById('dockCollapsedBar');
+  const inputDock = document.getElementById('inputDock');
+  collapsedBar.style.display = formState.dockOpen ? 'none' : 'flex';
+  inputDock.style.display = formState.dockOpen ? 'block' : 'none';
+
+  const isHyp = formState.calcMode === 'hyp';
+  document.getElementById('btnModeNormal').classList.toggle('active', !isHyp);
+  document.getElementById('btnModeHyp').classList.toggle('active', isHyp);
+  document.getElementById('normalInputRow').style.display = isHyp ? 'none' : 'flex';
+  document.getElementById('hypInputSection').style.display = isHyp ? 'block' : 'none';
+
+  document.getElementById('valDx').textContent = formState.dxStr || '---';
+  document.getElementById('valDy').textContent = formState.dyStr || 'L';
+  const boxDx = document.getElementById('boxDx');
+  const boxDy = document.getElementById('boxDy');
+  boxDx.classList.toggle('active', formState.focus === 'dx');
+  boxDy.classList.toggle('active', formState.focus === 'dy');
+  boxDx.classList.toggle('overwrite', formState.focus === 'dx' && formState.overwritePending && formState.dxStr !== '');
+  boxDy.classList.toggle('overwrite', formState.focus === 'dy' && formState.overwritePending && formState.dyStr !== '' && formState.dyStr !== 'L');
+
+  document.getElementById('valHypL').textContent = formState.hypLStr || '---';
+  document.getElementById('lblHypSub').textContent = formState.hypSubType === 'dy' ? '高低差' : '水平(m)';
+  document.getElementById('valHypSub').textContent = formState.hypSubStr || '---';
+  const boxHypL = document.getElementById('boxHypL');
+  const boxHypSub = document.getElementById('boxHypSub');
+  boxHypL.classList.toggle('active', formState.focus === 'hypL');
+  boxHypSub.classList.toggle('active', formState.focus === 'hypSub');
+  boxHypL.classList.toggle('overwrite', formState.focus === 'hypL' && formState.overwritePending && formState.hypLStr !== '');
+  boxHypSub.classList.toggle('overwrite', formState.focus === 'hypSub' && formState.overwritePending && formState.hypSubStr !== '' && formState.hypSubStr !== 'L');
+
+  if (isHyp) {
+    const res = computeHypotenuseResult();
+    const prevEl = document.getElementById('hypCalcPreview');
+    prevEl.style.color = res.valid ? '#34d399' : '#fbbf24';
+    prevEl.innerHTML = `<span>${escapeHtml(res.msg)}</span>`;
+  }
+
+  const commitBtn = document.getElementById('commitBtn');
+  const cancelBtn = document.getElementById('cancelEditBtn');
+  const modeLbl = document.getElementById('modeLabel');
+
+  if (formState.editingIdx !== null) {
+    modeLbl.textContent = `編集中: #${formState.editingIdx + 1} を修正`;
+    commitBtn.textContent = `✓ 更新`;
+    commitBtn.style.gridColumn = 'span 1';
+    cancelBtn.style.display = 'block';
+  } else if (formState.insertAfterIdx !== null) {
+    modeLbl.textContent = `挿入: #${formState.insertAfterIdx + 1} の直後`;
+    commitBtn.textContent = `＋ 挿入`;
+    commitBtn.style.gridColumn = 'span 1';
+    cancelBtn.style.display = 'block';
+  } else {
+    modeLbl.textContent = '新規追加（境界側から外側へ）';
+    commitBtn.textContent = '追加';
+    commitBtn.style.gridColumn = 'span 1';
+    cancelBtn.style.display = 'none';
+  }
+}
+
+function renderAll() {
+  saveStateToLocal();
+  renderSectionBar();
+  renderSideTabs();
+  renderItemList();
+  renderChips();
+  syncInputDisplay();
+  renderPreview();
+}
+
+// Actions
+function resetNewProject() {
+  if (!confirm('現在の全断面データを消去して、新規の空現場を開始しますか？')) return;
+  state = {
+    activeSectionIdx: 0,
+    activeSide: 'road',
+    flipped: false,
+    recentStructures: state.recentStructures,
+    options: state.options,
+    sections: [{ name: '測点1', road: [], private: [] }],
+    layers: state.layers
+  };
+  cancelEdit();
+  resetView();
+  renderAll();
+}
+
+function selectSection(idx) {
+  state.activeSectionIdx = idx;
+  cancelEdit();
+  resetView();
+  renderAll();
+}
+function addSection() {
+  const n = state.sections.length + 1;
+  state.sections.push({ name: `測点${n}`, road: [], private: [] });
+  state.activeSectionIdx = state.sections.length - 1;
+  cancelEdit();
+  resetView();
+  renderAll();
+}
+function duplicateSection() {
+  const cur = state.sections[state.activeSectionIdx];
+  const n = state.sections.length + 1;
+  const copy = JSON.parse(JSON.stringify(cur));
+  copy.name = `測点${n}`;
+  state.sections.push(copy);
+  state.activeSectionIdx = state.sections.length - 1;
+  cancelEdit();
+  resetView();
+  renderAll();
+}
+function renameSection() {
+  const sec = state.sections[state.activeSectionIdx];
+  const nn = prompt('測点名を入力してください', sec.name);
+  if (nn && nn.trim()) {
+    sec.name = nn.trim();
+    renderAll();
+  }
+}
+function deleteSection() {
+  if (state.sections.length <= 1) return;
+  if (!confirm('この断面を削除しますか？')) return;
+  state.sections.splice(state.activeSectionIdx, 1);
+  state.activeSectionIdx = Math.max(0, state.activeSectionIdx - 1);
+  cancelEdit();
+  resetView();
+  renderAll();
+}
+function selectSide(side) {
+  state.activeSide = side;
+  cancelEdit();
+  renderAll();
+}
+function toggleFlip() {
+  state.flipped = !state.flipped;
+  resetView();
+  renderAll();
+}
+
+function setFocusField(f) {
+  formState.focus = f;
+  formState.overwritePending = true; // フォーカスし直した際に上書き待機状態にする
+  syncInputDisplay();
+}
+
+// Tabキー相当の次フォーカス送り
+function advanceFocus() {
+  if (formState.calcMode === 'hyp') {
+    formState.focus = (formState.focus === 'hypL') ? 'hypSub' : 'hypL';
+  } else {
+    formState.focus = (formState.focus === 'dx') ? 'dy' : 'dx';
+  }
+  formState.overwritePending = true;
+  syncInputDisplay();
+}
+
+function selectChip(st) {
+  document.getElementById('inputType').value = st;
+  document.getElementById('inputTypeHyp').value = st;
+  if (formState.calcMode === 'hyp') {
+    if (formState.hypLStr === '') formState.focus = 'hypL';
+  } else {
+    if (formState.dxStr === '') formState.focus = 'dx';
+  }
+  formState.overwritePending = true;
+  renderChips();
+  syncInputDisplay();
+  renderPreview();
+}
+function onTypeInputChange() {
+  document.getElementById('inputTypeHyp').value = document.getElementById('inputType').value;
+  renderChips();
+  renderPreview();
+}
+
+function pressKey(ch) {
+  const f = formState.focus;
+  if (f === 'dx') {
+    if (formState.overwritePending) {
+      formState.dxStr = (ch === '.') ? '0.' : ch;
+      formState.overwritePending = false;
+    } else {
+      if (ch === '.' && formState.dxStr.includes('.')) return;
+      if (formState.dxStr === '0' && ch !== '.') formState.dxStr = ch;
+      else formState.dxStr += ch;
+    }
+  } else if (f === 'dy') {
+    if (formState.overwritePending) {
+      formState.dyStr = (ch === '.') ? '+0.' : '+' + ch;
+      formState.overwritePending = false;
+    } else {
+      if (formState.dyStr === 'L') formState.dyStr = '+';
+      if (ch === '.' && formState.dyStr.includes('.')) return;
+      formState.dyStr += ch;
+    }
+  } else if (f === 'hypL') {
+    if (formState.overwritePending) {
+      formState.hypLStr = (ch === '.') ? '0.' : ch;
+      formState.overwritePending = false;
+    } else {
+      if (ch === '.' && formState.hypLStr.includes('.')) return;
+      if (formState.hypLStr === '0' && ch !== '.') formState.hypLStr = ch;
+      else formState.hypLStr += ch;
+    }
+  } else if (f === 'hypSub') {
+    if (formState.overwritePending) {
+      if (formState.hypSubType === 'dy') {
+        formState.hypSubStr = (ch === '.') ? '+0.' : '+' + ch;
+      } else {
+        formState.hypSubStr = (ch === '.') ? '0.' : ch;
+      }
+      formState.overwritePending = false;
+    } else {
+      if (formState.hypSubStr === 'L') formState.hypSubStr = '+';
+      if (ch === '.' && formState.hypSubStr.includes('.')) return;
+      formState.hypSubStr += ch;
+    }
+  }
+  syncInputDisplay();
+  renderPreview();
+}
+
+function pressSpecial(sp) {
+  if (formState.calcMode === 'hyp') {
+    if (sp === 'L') {
+      formState.hypSubType = 'dy';
+      formState.hypSubStr = 'L';
+      formState.focus = 'hypSub';
+      formState.overwritePending = true;
+    } else if (sp === '+' || sp === '-') {
+      formState.focus = 'hypSub';
+      if (formState.overwritePending || formState.hypSubStr === 'L' || formState.hypSubStr === '') {
+        formState.hypSubStr = sp;
+        formState.overwritePending = false;
+      } else if (formState.hypSubStr.startsWith('+') || formState.hypSubStr.startsWith('-')) {
+        formState.hypSubStr = sp + formState.hypSubStr.slice(1);
+      } else {
+        formState.hypSubStr = sp + formState.hypSubStr;
+      }
+    }
+  } else {
+    if (sp === 'L') {
+      formState.dyStr = 'L';
+      formState.focus = 'dy';
+      formState.overwritePending = true;
+    } else if (sp === '+' || sp === '-') {
+      formState.focus = 'dy';
+      if (formState.overwritePending || formState.dyStr === 'L' || formState.dyStr === '') {
+        formState.dyStr = sp;
+        formState.overwritePending = false;
+      } else if (formState.dyStr.startsWith('+') || formState.dyStr.startsWith('-')) {
+        formState.dyStr = sp + formState.dyStr.slice(1);
+      } else {
+        formState.dyStr = sp + formState.dyStr;
+      }
+    }
+  }
+  syncInputDisplay();
+  renderPreview();
+}
+
+function pressQuickDx(val) {
+  if (formState.calcMode === 'hyp') {
+    if (formState.focus === 'hypL') {
+      formState.hypLStr = val;
+      formState.focus = 'hypSub';
+      formState.overwritePending = true;
+    } else {
+      formState.hypSubStr = val;
+      formState.overwritePending = false;
+    }
+  } else {
+    formState.dxStr = val;
+    formState.focus = 'dy';
+    formState.overwritePending = true;
+  }
+  syncInputDisplay();
+  renderPreview();
+}
+
+function pressBackspace() {
+  formState.overwritePending = false;
+  const f = formState.focus;
+  if (f === 'dx') formState.dxStr = formState.dxStr.slice(0, -1);
+  else if (f === 'dy') formState.dyStr = formState.dyStr === 'L' ? '' : formState.dyStr.slice(0, -1);
+  else if (f === 'hypL') formState.hypLStr = formState.hypLStr.slice(0, -1);
+  else if (f === 'hypSub') formState.hypSubStr = formState.hypSubStr === 'L' ? '' : formState.hypSubStr.slice(0, -1);
+  syncInputDisplay();
+  renderPreview();
+}
+
+function clearCurrentInput() {
+  formState.dxStr = '';
+  formState.dyStr = 'L';
+  formState.hypLStr = '';
+  formState.hypSubStr = '';
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
+  formState.overwritePending = true;
+  document.getElementById('inputType').value = '';
+  document.getElementById('inputTypeHyp').value = '';
+  renderChips();
+  syncInputDisplay();
+  renderPreview();
+}
+
+function parseFormSegment() {
+  const type = document.getElementById('inputType').value.trim() || '構造物';
+  if (formState.calcMode === 'hyp') {
+    const res = computeHypotenuseResult();
+    if (!res.valid) {
+      alert(res.msg);
+      return null;
+    }
+    return { dx: res.dx, dyType: res.dyType, dyVal: res.dyVal, type, hypNote: res.hypNote };
+  }
+
+  if (formState.dxStr === '') {
+    alert('水平距離を入力してください（垂直立ち上がりは「幅0」をタップ）');
+    return null;
+  }
+  const dx = parseFloat(formState.dxStr);
+  if (isNaN(dx) || dx < 0) {
+    alert('水平距離を正しく入力してください');
+    return null;
+  }
+  let dyType = 'L', dyVal = 0;
+  const rawDy = (formState.dyStr || 'L').trim().toUpperCase();
+  if (rawDy !== 'L' && rawDy !== '' && rawDy !== '+' && rawDy !== '-') {
+    if (rawDy.startsWith('-')) {
+      dyType = '-';
+      dyVal = Math.abs(parseFloat(rawDy.slice(1)));
+    } else if (rawDy.startsWith('+')) {
+      dyType = '+';
+      dyVal = Math.abs(parseFloat(rawDy.slice(1)));
+    } else {
+      dyType = '+';
+      dyVal = Math.abs(parseFloat(rawDy));
+    }
+    if (isNaN(dyVal)) {
+      alert('高低差を正しく入力してください');
+      return null;
+    }
+    if (dyVal === 0) dyType = 'L';
+  }
+  return { dx, dyType, dyVal, type };
+}
+
+function commitSegment() {
+  const seg = parseFormSegment();
+  if (!seg) return;
+  promoteRecentStructure(seg.type);
+
+  const list = state.sections[state.activeSectionIdx][state.activeSide];
+  if (formState.editingIdx !== null) {
+    list[formState.editingIdx] = seg;
+    formState.editingIdx = null;
+  } else if (formState.insertAfterIdx !== null) {
+    list.splice(formState.insertAfterIdx + 1, 0, seg);
+    formState.insertAfterIdx = null;
+  } else {
+    list.push(seg);
+  }
+  formState.dxStr = '';
+  formState.dyStr = 'L';
+  formState.hypLStr = '';
+  formState.hypSubStr = '';
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
+  formState.overwritePending = true;
+  document.getElementById('inputType').value = '';
+  document.getElementById('inputTypeHyp').value = '';
+  resetView();
+  renderAll();
+  const itemList = document.getElementById('itemList');
+  itemList.scrollTop = itemList.scrollHeight;
+}
+
+function startEditSegment(idx) {
+  const seg = state.sections[state.activeSectionIdx][state.activeSide][idx];
+  formState.dockOpen = true;
+  formState.calcMode = 'normal';
+  formState.editingIdx = idx;
+  formState.insertAfterIdx = null;
+  formState.dxStr = String(seg.dx);
+  formState.dyStr = seg.dyType === 'L' ? 'L' : `${seg.dyType}${seg.dyVal}`;
+  formState.focus = 'dx';
+  formState.overwritePending = true;
+  document.getElementById('inputType').value = seg.type;
+  document.getElementById('inputTypeHyp').value = seg.type;
+  renderAll();
+}
+
+function setInsertAfter(idx) {
+  formState.dockOpen = true;
+  formState.insertAfterIdx = (formState.insertAfterIdx === idx) ? null : idx;
+  formState.editingIdx = null;
+  formState.dxStr = '';
+  formState.dyStr = 'L';
+  formState.hypLStr = '';
+  formState.hypSubStr = '';
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
+  formState.overwritePending = true;
+  renderAll();
+}
+
+function cancelEdit() {
+  formState.editingIdx = null;
+  formState.insertAfterIdx = null;
+  formState.dxStr = '';
+  formState.dyStr = 'L';
+  formState.hypLStr = '';
+  formState.hypSubStr = '';
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
+  formState.overwritePending = true;
+  if (document.getElementById('inputType')) document.getElementById('inputType').value = '';
+  if (document.getElementById('inputTypeHyp')) document.getElementById('inputTypeHyp').value = '';
+  renderAll();
+}
+
+function moveSeg(idx, delta) {
+  const list = state.sections[state.activeSectionIdx][state.activeSide];
+  const target = idx + delta;
+  if (target < 0 || target >= list.length) return;
+  [list[idx], list[target]] = [list[target], list[idx]];
+  cancelEdit();
+  resetView();
+  renderAll();
+}
+
+function removeSeg(idx) {
+  const list = state.sections[state.activeSectionIdx][state.activeSide];
+  list.splice(idx, 1);
+  cancelEdit();
+  resetView();
+  renderAll();
+}
+
+// ==========================================
+// 6. JSON保存/読込
+// ==========================================
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `road_boundary_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+function importJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      if (parsed && Array.isArray(parsed.sections)) {
+        const def = createDefaultState();
+        state = Object.assign(def, parsed);
+        state.options = Object.assign(def.options, parsed.options || {});
+        state.layers = state.layers.filter(l => l.key !== 'structure');
+        state.activeSectionIdx = 0;
+        applyOptionsToUI();
+        resetView();
+        renderAll();
+      }
+    } catch (err) {
+      alert('JSONファイルの読み込みに失敗しました');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// ==========================================
+// 7. DXF出力（1図面縦並び統合＆下側構造物境界破線出力）
+// ==========================================
+function sanitizeLayerName(name, fallback) {
+  const cleaned = String(name || '').replace(/[<>\\\/":;?*|,=\s]/g, '_').replace(/^_+|_+$/g, '');
+  return cleaned || fallback;
+}
+
+function openDxfModal() {
+  applyOptionsToUI();
+  const wrap = document.getElementById('layerSettings');
+  wrap.innerHTML = state.layers.map((ly, idx) => `
+    <div class="layer-row">
+      <input type="checkbox" ${ly.enabled ? 'checked' : ''} onchange="state.layers[${idx}].enabled = this.checked; saveStateToLocal();">
+      <div style="font-size:12px;">${escapeHtml(ly.label)}</div>
+      <input type="text" value="${escapeHtml(ly.name)}" onchange="state.layers[${idx}].name = this.value; saveStateToLocal();">
+      <input type="number" min="1" max="255" value="${ly.color}" title="ACI色番号" onchange="state.layers[${idx}].color = Number(this.value)||7; saveStateToLocal();">
+    </div>
+  `).join('');
+  document.getElementById('dxfModal').classList.add('open');
+}
+
+function buildDXFContent() {
+  const txtH = state.options.textHeight || 0.12;
+  const outBoundary = state.options.boundaryLine;
+  const arrowSz = txtH * 0.72;
+
+  const layerMap = {};
+  state.layers.forEach((l, idx) => {
+    const safeName = sanitizeLayerName(l.name, `LAYER_${idx + 1}`);
+    layerMap[l.key] = { ...l, safeName };
+  });
+
+  const lines = [];
+  const add = (code, val) => { lines.push(String(code), String(val)); };
+
+  // HEADER
+  add(0, 'SECTION');
+  add(2, 'HEADER');
+  add(9, '$ACADVER'); add(1, 'AC1009');
+  add(9, '$INSUNITS'); add(70, 6);
+  add(9, '$DIMTXT'); add(40, txtH.toFixed(4));
+  add(9, '$DIMASZ'); add(40, arrowSz.toFixed(4));
+  add(9, '$DIMEXO'); add(40, (txtH * 0.3).toFixed(4));
+  add(9, '$DIMEXE'); add(40, (txtH * 0.4).toFixed(4));
+  add(9, '$DIMGAP'); add(40, (txtH * 0.25).toFixed(4));
+  add(9, '$DIMDEC'); add(70, 2);
+  add(0, 'ENDSEC');
+
+  // TABLES
+  add(0, 'SECTION');
+  add(2, 'TABLES');
+
+  add(0, 'TABLE'); add(2, 'LTYPE'); add(70, 3);
+  add(0, 'LTYPE'); add(2, 'CONTINUOUS'); add(70, 0); add(3, 'Solid line'); add(72, 65); add(73, 0); add(40, '0.0');
+  add(0, 'LTYPE'); add(2, 'CENTER'); add(70, 0); add(3, '____ _ ____'); add(72, 65); add(73, 4); add(40, '0.5');
+  add(49, '0.3'); add(49, '-0.075'); add(49, '0.05'); add(49, '-0.075');
+  add(0, 'LTYPE'); add(2, 'DASHED'); add(70, 0); add(3, '__ __ __ __'); add(72, 65); add(73, 2); add(40, '0.16');
+  add(49, '0.10'); add(49, '-0.06');
+  add(0, 'ENDTAB');
+
+  add(0, 'TABLE'); add(2, 'LAYER'); add(70, state.layers.length + 1);
+  add(0, 'LAYER'); add(2, '0'); add(70, 0); add(62, 7); add(6, 'CONTINUOUS');
+  for (const ly of Object.values(layerMap)) {
+    if (!ly.enabled) continue;
+    add(0, 'LAYER');
+    add(2, ly.safeName);
+    add(70, 0);
+    add(62, ly.color);
+    add(6, 'CONTINUOUS');
+  }
+  add(0, 'ENDTAB');
+
+  add(0, 'TABLE'); add(2, 'DIMSTYLE'); add(70, 1);
+  add(0, 'DIMSTYLE'); add(2, 'STANDARD'); add(70, 0);
+  add(40, 1.0);
+  add(41, arrowSz.toFixed(4));
+  add(42, (txtH * 0.3).toFixed(4));
+  add(44, (txtH * 0.4).toFixed(4));
+  add(140, txtH.toFixed(4));
+  add(271, 2);
+  add(0, 'ENDTAB');
+  add(0, 'ENDSEC');
+
+  const dimBlocks = [];
+  const entityRecords = [];
+  let dimCounter = 1;
+
+  const pushLine = (layerName, x1, y1, x2, y2, ltype = null, color = null) => {
+    const rec = [
+      [0, 'LINE'], [8, layerName],
+      [10, x1.toFixed(4)], [20, y1.toFixed(4)], [30, '0.0'],
+      [11, x2.toFixed(4)], [21, y2.toFixed(4)], [31, '0.0']
+    ];
+    if (ltype) rec.push([6, ltype]);
+    if (color) rec.push([62, color]);
+    entityRecords.push(rec);
+  };
+
+  const pushText = (layerName, x, y, h, text, alignCenter = true, rot = 0) => {
+    const rec = [
+      [0, 'TEXT'], [8, layerName],
+      [10, x.toFixed(4)], [20, y.toFixed(4)], [30, '0.0'],
+      [40, h.toFixed(4)], [1, text]
+    ];
+    if (rot !== 0) rec.push([50, rot.toFixed(1)]);
+    if (alignCenter) {
+      rec.push([72, 1], [11, x.toFixed(4)], [21, y.toFixed(4)], [31, '0.0']);
+    }
+    entityRecords.push(rec);
+  };
+
+  const pushHorizontalDim = (layerName, x1, y1, x2, y2, dimY, val) => {
+    const bName = `*D${dimCounter++}`;
+    const label = fmtDimVal(val);
+    const midX = (x1 + x2) / 2;
+    const extOver = txtH * 0.35;
+    const bEnts = [];
+    bEnts.push([0,'LINE'],[8,'0'],[10,x1.toFixed(4)],[20,(y1+0.04).toFixed(4)],[11,x1.toFixed(4)],[21,(dimY+extOver).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[10,x2.toFixed(4)],[20,(y2+0.04).toFixed(4)],[11,x2.toFixed(4)],[21,(dimY+extOver).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[10,x1.toFixed(4)],[20,dimY.toFixed(4)],[11,x2.toFixed(4)],[21,dimY.toFixed(4)]);
+    const t = arrowSz * 0.45;
+    bEnts.push([0,'LINE'],[8,'0'],[10,(x1-t).toFixed(4)],[20,(dimY-t).toFixed(4)],[11,(x1+t).toFixed(4)],[21,(dimY+t).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[10,(x2-t).toFixed(4)],[20,(dimY-t).toFixed(4)],[11,(x2+t).toFixed(4)],[21,(dimY+t).toFixed(4)]);
+    const textY = dimY + txtH * 0.28;
+    bEnts.push([0,'TEXT'],[8,'0'],[10,midX.toFixed(4)],[20,textY.toFixed(4)],[40,txtH.toFixed(4)],[1,label],[72,1],[11,midX.toFixed(4)],[21,textY.toFixed(4)]);
+
+    dimBlocks.push({ name: bName, ents: bEnts });
+
+    entityRecords.push([
+      [0, 'DIMENSION'], [8, layerName],
+      [2, bName], [3, 'STANDARD'],
+      [70, 32],
+      [1, label],
+      [10, x2.toFixed(4)], [20, dimY.toFixed(4)], [30, '0.0'],
+      [11, midX.toFixed(4)], [21, textY.toFixed(4)], [31, '0.0'],
+      [13, x1.toFixed(4)], [23, y1.toFixed(4)], [33, '0.0'],
+      [14, x2.toFixed(4)], [24, y2.toFixed(4)], [34, '0.0'],
+      [50, '0.0']
+    ]);
+  };
+
+  const pushVerticalDim = (layerName, x, y1, y2, dimX, val) => {
+    const bName = `*D${dimCounter++}`;
+    const label = fmtDimVal(val);
+    const midY = (y1 + y2) / 2;
+    const sgn = dimX >= x ? 1 : -1;
+    const extOver = txtH * 0.35;
+    const bEnts = [];
+    bEnts.push([0,'LINE'],[8,'0'],[10,(x+sgn*0.03).toFixed(4)],[20,y1.toFixed(4)],[11,(dimX+sgn*extOver).toFixed(4)],[21,y1.toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[10,(x+sgn*0.03).toFixed(4)],[20,y2.toFixed(4)],[11,(dimX+sgn*extOver).toFixed(4)],[21,y2.toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[10,dimX.toFixed(4)],[20,y1.toFixed(4)],[11,dimX.toFixed(4)],[21,y2.toFixed(4)]);
+    const t = arrowSz * 0.45;
+    bEnts.push([0,'LINE'],[8,'0'],[10,(dimX-t).toFixed(4)],[20,(y1-t).toFixed(4)],[11,(dimX+t).toFixed(4)],[21,(y1+t).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[10,(dimX-t).toFixed(4)],[20,(y2-t).toFixed(4)],[11,(dimX+t).toFixed(4)],[21,(y2+t).toFixed(4)]);
+    const tx = dimX - txtH * 0.28;
+    bEnts.push([0,'TEXT'],[8,'0'],[10,tx.toFixed(4)],[20,midY.toFixed(4)],[40,txtH.toFixed(4)],[50,'90.0'],[1,label],[72,1],[11,tx.toFixed(4)],[21,midY.toFixed(4)]);
+
+    dimBlocks.push({ name: bName, ents: bEnts });
+
+    entityRecords.push([
+      [0, 'DIMENSION'], [8, layerName],
+      [2, bName], [3, 'STANDARD'],
+      [70, 32],
+      [1, label],
+      [10, dimX.toFixed(4)], [20, y2.toFixed(4)], [30, '0.0'],
+      [11, tx.toFixed(4)], [21, midY.toFixed(4)], [31, '0.0'],
+      [13, x.toFixed(4)], [23, y1.toFixed(4)], [33, '0.0'],
+      [14, x.toFixed(4)], [24, y2.toFixed(4)], [34, '0.0'],
+      [50, '90.0']
+    ]);
+  };
+
+  let cursorTopY = 0;
+  let globalTopY = 0;
+  let globalBotY = 0;
+
+  state.sections.forEach((sec, idx) => {
+    const geo = computeSectionGeometry(sec, state.flipped, false, txtH);
+    const offsetY = (idx === 0 ? 0 : cursorTopY - geo.bounds.maxY);
+
+    if (idx === 0) globalTopY = geo.bounds.maxY + offsetY;
+    globalBotY = geo.bounds.minY + offsetY;
+
+    if (layerMap.text.enabled) {
+      pushText(layerMap.text.safeName, geo.bounds.minX + 0.25, geo.bounds.maxY + offsetY - 0.12, txtH * 1.25, sec.name, false);
+    }
+
+    if (layerMap.surface.enabled) {
+      for (const l of geo.surfaceLines) {
+        pushLine(layerMap.surface.safeName, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY);
+      }
+    }
+
+    if (layerMap.dimH.enabled) {
+      for (const d of geo.dimH) {
+        pushHorizontalDim(layerMap.dimH.safeName, d.x1, d.y1 + offsetY, d.x2, d.y2 + offsetY, d.dimY + offsetY, d.val);
+      }
+    }
+
+    if (layerMap.dimV.enabled) {
+      for (const d of geo.dimV) {
+        pushVerticalDim(layerMap.dimV.safeName, d.x1, d.y1 + offsetY, d.y2 + offsetY, d.x1 + d.offsetX, d.val);
+      }
+    }
+
+    if (layerMap.text.enabled) {
+      for (const dv of geo.structDividers) {
+        pushLine(layerMap.text.safeName, dv.x, dv.yTop + offsetY, dv.x, dv.yBot + offsetY, 'DASHED');
+      }
+      for (const lb of geo.labels) {
+        pushText(layerMap.text.safeName, lb.x, lb.y + offsetY, txtH, lb.text, true);
+      }
+    }
+
+    cursorTopY = geo.bounds.minY + offsetY - 0.8;
+  });
+
+  if (outBoundary && layerMap.surface.enabled && state.sections.length > 0) {
+    pushLine(layerMap.surface.safeName, 0, globalBotY, 0, globalTopY, 'CENTER', 1);
+  }
+
+  // BLOCKS SECTION
+  add(0, 'SECTION');
+  add(2, 'BLOCKS');
+  for (const blk of dimBlocks) {
+    add(0, 'BLOCK');
+    add(8, '0');
+    add(2, blk.name);
+    add(70, 1);
+    add(10, '0.0'); add(20, '0.0'); add(30, '0.0');
+    for (const pair of blk.ents) {
+      add(pair[0], pair[1]);
+    }
+    add(0, 'ENDBLK');
+    add(8, '0');
+  }
+  add(0, 'ENDSEC');
+
+  // ENTITIES SECTION
+  add(0, 'SECTION');
+  add(2, 'ENTITIES');
+  for (const rec of entityRecords) {
+    for (const pair of rec) {
+      add(pair[0], pair[1]);
+    }
+  }
+  add(0, 'ENDSEC');
+  add(0, 'EOF');
+
+  return lines.join('\r\n') + '\r\n';
+}
+
+function downloadDXF() {
+  const enc = state.options.encoding || 'sjis';
+  let fname = document.getElementById('dxfFileName').value.trim() || '道路境界断面図.dxf';
+  if (!fname.toLowerCase().endsWith('.dxf')) fname += '.dxf';
+
+  const dxfText = buildDXFContent();
+  const bytes = encodeStringBytes(dxfText, enc);
+  const blob = new Blob([bytes], { type: 'application/dxf' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fname;
+  a.click();
+}
+
+window.addEventListener('resize', () => {
+  viewTransform.initialized = false;
+  renderPreview();
+});
+applyOptionsToUI();
+renderAll();
+</script>
+</body>
+</html>
