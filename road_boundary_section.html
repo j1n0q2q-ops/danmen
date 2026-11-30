@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.7</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.8</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -67,7 +67,7 @@
 
   /* Preview Canvas Area */
   .preview-wrap {
-    position: relative; height: 31dvh; min-height: 180px; background: #090d16;
+    position: relative; height: 31dvh; min-height: 175px; background: #090d16;
     border-bottom: 1px solid var(--border); overflow: hidden; flex-shrink: 0;
     touch-action: none;
   }
@@ -99,12 +99,12 @@
   .side-tab.priv.active { color: var(--priv); border-bottom-color: var(--priv); background: rgba(16,185,129,0.12); }
 
   .item-list {
-    flex: 1; overflow-y: auto; padding: 5px 8px; display: flex; flex-direction: column; gap: 4px; min-height: 50px;
+    flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; min-height: 55px;
   }
   .seg-card {
     display: flex; align-items: center; justify-content: space-between;
     background: var(--panel); border: 1px solid var(--border); border-radius: 5px;
-    padding: 5px 7px; gap: 6px;
+    padding: 6px 8px; gap: 6px;
   }
   .seg-card.editing { border-color: var(--accent); background: #172554; box-shadow: 0 0 0 1px var(--accent); }
   .seg-card.insert-after { border-bottom: 3px solid #34d399; }
@@ -117,35 +117,62 @@
   .seg-type { font-size: 12px; color: var(--accent); margin-left: 6px; }
   .seg-sub { font-size: 10px; color: var(--muted); }
   .seg-ops { display: flex; gap: 3px; flex-shrink: 0; }
-  .seg-ops button { padding: 3px 6px; font-size: 11px; }
+  .seg-ops button { padding: 4px 6px; font-size: 11px; }
 
-  /* Bottom Input Dock */
+  /* Collapsed Dock Bar */
+  .dock-collapsed-bar {
+    background: #131c2e; border-top: 1px solid var(--border);
+    padding: 7px 8px calc(8px + env(safe-area-inset-bottom));
+    display: flex; gap: 6px; align-items: center; flex-shrink: 0;
+  }
+  .dock-collapsed-bar button.open-btn {
+    flex: 1; padding: 9px; font-size: 13px; background: #059669; border-color: #34d399; color: #fff;
+  }
+
+  /* Expanded Input Dock */
   .input-dock {
     background: #131c2e; border-top: 1px solid var(--border);
     padding: 5px 8px calc(6px + env(safe-area-inset-bottom)); flex-shrink: 0;
   }
   .mode-banner {
     display: flex; justify-content: space-between; align-items: center;
-    font-size: 10px; color: #7dd3fc; margin-bottom: 3px;
+    font-size: 10px; color: #7dd3fc; margin-bottom: 4px; gap: 4px;
+  }
+  .calc-mode-switch {
+    display: flex; gap: 2px; background: var(--bg); padding: 2px; border-radius: 5px; border: 1px solid var(--border);
+  }
+  .calc-mode-btn {
+    padding: 2px 6px; font-size: 10px; border: none; background: transparent; color: var(--muted); border-radius: 3px;
+  }
+  .calc-mode-btn.active {
+    background: var(--accent-dark); color: #fff;
   }
   .input-row {
     display: flex; gap: 4px; align-items: center; margin-bottom: 4px;
   }
   .disp-box {
     flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 5px;
-    padding: 4px 7px; font-family: monospace; font-size: 13px; cursor: pointer;
+    padding: 4px 6px; font-family: monospace; font-size: 13px; cursor: pointer;
     display: flex; justify-content: space-between; align-items: center; min-width: 0;
   }
   .disp-box.active { border-color: var(--accent); background: #0c192c; box-shadow: inset 0 0 0 1px var(--accent); }
   .disp-label { font-size: 10px; color: var(--muted); font-family: sans-serif; white-space: nowrap; }
-  .chips-scroll {
-    display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 3px;
+  .hyp-preview-line {
+    font-size: 10px; color: #34d399; font-family: monospace; margin-bottom: 3px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  /* 2-Row Grid Chips */
+  .chips-grid {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-bottom: 4px;
   }
   .chip {
-    padding: 4px 7px; border-radius: 4px; font-size: 11px; white-space: nowrap;
+    padding: 4px 2px; border-radius: 4px; font-size: 10px; text-align: center;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     background: var(--panel); border: 1px solid var(--border); color: var(--text);
   }
   .chip.selected { background: var(--accent-dark); border-color: var(--accent); color: #fff; }
+
   .keypad {
     display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px;
   }
@@ -188,7 +215,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">道路境界断面 <span class="badge">v1.7</span></div>
+    <div class="brand">道路境界断面 <span class="badge">v1.8</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()">保存</button>
@@ -214,12 +241,27 @@
   <div class="editor-area">
     <div class="side-tabs" id="sideTabs"></div>
     <div class="item-list" id="itemList"></div>
-    <div class="input-dock">
+
+    <!-- Collapsed Dock Bar -->
+    <div class="dock-collapsed-bar" id="dockCollapsedBar">
+      <button class="open-btn" onclick="openInputDock()">＋ 新規区間を追加（テンキー展開）</button>
+    </div>
+
+    <!-- Expanded Input Dock -->
+    <div class="input-dock" id="inputDock" style="display:none;">
       <div class="mode-banner">
         <span id="modeLabel">新規追加（境界側から外側へ）</span>
-        <span style="color:var(--muted);">タップで編集 / 「＋挿入」で途中挿入</span>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <div class="calc-mode-switch">
+            <button class="calc-mode-btn active" id="btnModeNormal" onclick="setInputMode('normal')">通常(水/高)</button>
+            <button class="calc-mode-btn" id="btnModeHyp" onclick="setInputMode('hyp')">斜辺計算</button>
+          </div>
+          <button style="padding:2px 6px; font-size:10px;" onclick="closeInputDock()">▼収納</button>
+        </div>
       </div>
-      <div class="input-row">
+
+      <!-- Normal Input Row -->
+      <div class="input-row" id="normalInputRow">
         <div class="disp-box active" id="boxDx" onclick="setFocusField('dx')">
           <span class="disp-label">水平(m)</span>
           <span id="valDx">---</span>
@@ -228,11 +270,34 @@
           <span class="disp-label">高低差</span>
           <span id="valDy">L</span>
         </div>
-        <div style="width:118px;">
+        <div style="width:110px;">
           <input type="text" id="inputType" value="" placeholder="構造物名" oninput="onTypeInputChange()">
         </div>
       </div>
-      <div class="chips-scroll" id="structChips"></div>
+
+      <!-- Hypotenuse Input Row -->
+      <div id="hypInputSection" style="display:none;">
+        <div class="input-row">
+          <div class="disp-box active" id="boxHypL" onclick="setFocusField('hypL')">
+            <span class="disp-label">斜辺L</span>
+            <span id="valHypL">---</span>
+          </div>
+          <div class="disp-box" id="boxHypSub" onclick="setFocusField('hypSub')">
+            <span class="disp-label" id="lblHypSub">高低差</span>
+            <span id="valHypSub">---</span>
+          </div>
+          <button style="padding:5px 6px; font-size:10px;" onclick="toggleHypSubType()" title="既知の辺を高さと水平で切替">高⇔水</button>
+          <div style="width:96px;">
+            <input type="text" id="inputTypeHyp" value="" placeholder="構造物名" oninput="syncHypType(this.value)">
+          </div>
+        </div>
+        <div class="hyp-preview-line" id="hypCalcPreview">
+          <span>斜辺長と高低差(または水平)を入力してください</span>
+        </div>
+      </div>
+
+      <div class="chips-grid" id="structChips"></div>
+
       <div class="keypad">
         <button onclick="pressKey('7')">7</button>
         <button onclick="pressKey('8')">8</button>
@@ -361,12 +426,11 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v17';
+const STORAGE_KEY = 'road_boundary_section_state_v18';
 
-const PRESET_STRUCTURES = [
-  'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝',
-  '歩車道B', '地先境界B', 'CB', '重力式擁壁', '間知BL',
-  '張りコン', '土', '法面', '砂利', 'ブロック天端', '擁壁天端', '以下宅地'
+const DEFAULT_STRUCTURES = [
+  'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
+  'CB', '重力式擁壁', '間知BL', '法面', '土', '以下宅地'
 ];
 
 function createDefaultState() {
@@ -374,6 +438,7 @@ function createDefaultState() {
     activeSectionIdx: 0,
     activeSide: 'road',
     flipped: false,
+    recentStructures: [...DEFAULT_STRUCTURES],
     options: {
       textHeight: 0.12,
       minVertDim: 0.05,
@@ -399,7 +464,7 @@ function createDefaultState() {
           { dx: 0.30, dyType: 'L', dyVal: 0,    type: 'U字溝' },
           { dx: 0,    dyType: '+', dyVal: 0.35, type: 'U字溝' },
           { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝天端' },
-          { dx: 0.45, dyType: '+', dyVal: 1.25, type: '重力式擁壁' },
+          { dx: 0.45, dyType: '+', dyVal: 1.25, type: '重力式擁壁', hypNote: '斜辺1.33' },
           { dx: 0.25, dyType: 'L', dyVal: 0,    type: '擁壁天端' },
           { dx: 0,    dyType: '+', dyVal: 0.20, type: 'フェンス基礎' },
           { dx: 1.50, dyType: 'L', dyVal: 0,    type: '以下宅地' }
@@ -424,6 +489,7 @@ let state = (function loadSavedState() {
         const def = createDefaultState();
         const merged = Object.assign(def, parsed);
         merged.options = Object.assign(def.options, parsed.options || {});
+        merged.recentStructures = Array.isArray(parsed.recentStructures) ? parsed.recentStructures : [...DEFAULT_STRUCTURES];
         merged.layers = (merged.layers || def.layers).filter(l => l.key !== 'structure');
         merged.activeSectionIdx = Math.min(merged.activeSectionIdx || 0, merged.sections.length - 1);
         return merged;
@@ -458,9 +524,14 @@ function syncOptionsFromUI() {
 }
 
 let formState = {
-  focus: 'dx',
+  dockOpen: false,
+  calcMode: 'normal', // 'normal' | 'hyp'
+  focus: 'dx',        // 'dx' | 'dy' | 'hypL' | 'hypSub'
   dxStr: '',
   dyStr: 'L',
+  hypLStr: '',
+  hypSubType: 'dy',   // 'dy' (高低差が既知) | 'dx' (水平が既知)
+  hypSubStr: '',
   editingIdx: null,
   insertAfterIdx: null
 };
@@ -468,8 +539,64 @@ let formState = {
 let viewTransform = { scale: 1, tx: 0, ty: 0, initialized: false };
 
 // ==========================================
-// 3. ジオメトリ＆下側構造物境界破線エンジン（Round 7）
+// 3. 斜辺計算＆ジオメトリ配置エンジン（Round 8）
 // ==========================================
+function round2Floor(val) {
+  return Math.floor(Math.abs(val) * 100 + 1e-9) / 100;
+}
+
+function computeHypotenuseResult() {
+  const L = parseFloat(formState.hypLStr);
+  if (isNaN(L) || L <= 0) return { valid: false, msg: '斜辺長Lを入力してください' };
+
+  const rawSub = (formState.hypSubStr || '').trim().toUpperCase();
+  if (rawSub === '' || rawSub === '+' || rawSub === '-') {
+    return { valid: false, msg: formState.hypSubType === 'dy' ? '高低差(±)を入力してください' : '水平距離を入力してください' };
+  }
+
+  if (formState.hypSubType === 'dy') {
+    let dyType = '+', dyVal = 0;
+    if (rawSub === 'L') {
+      dyType = 'L'; dyVal = 0;
+    } else if (rawSub.startsWith('-')) {
+      dyType = '-'; dyVal = Math.abs(parseFloat(rawSub.slice(1)));
+    } else {
+      dyType = '+'; dyVal = Math.abs(parseFloat(rawSub.replace(/^\+/, '')));
+    }
+    if (isNaN(dyVal)) return { valid: false, msg: '高低差の数値が不正です' };
+    if (dyVal > L) return { valid: false, msg: `エラー: 高低差(${dyVal}m)が斜辺L(${L}m)を超えています` };
+    if (dyVal === 0) dyType = 'L';
+    const dx = round2Floor(Math.sqrt(Math.max(0, L * L - dyVal * dyVal)));
+    return {
+      valid: true,
+      dx,
+      dyType,
+      dyVal,
+      hypNote: `斜辺${fmtNum(L)}/高${dyType === 'L' ? 'L' : dyType + fmtNum(dyVal)}`,
+      msg: `自動算出 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}`
+    };
+  } else {
+    // 水平距離が既知で高低差を求める場合（符号は + または - で指定、省略時は +）
+    let sign = '+';
+    let numPart = rawSub;
+    if (rawSub.startsWith('-')) { sign = '-'; numPart = rawSub.slice(1); }
+    else if (rawSub.startsWith('+')) { sign = '+'; numPart = rawSub.slice(1); }
+    const dx = Math.abs(parseFloat(numPart));
+    if (isNaN(dx)) return { valid: false, msg: '水平距離の数値が不正です' };
+    if (dx > L) return { valid: false, msg: `エラー: 水平(${dx}m)が斜辺L(${L}m)を超えています` };
+    const dyVal = round2Floor(Math.sqrt(Math.max(0, L * L - dx * dx)));
+    const dyType = dyVal === 0 ? 'L' : sign;
+    return {
+      valid: true,
+      dx,
+      dyType,
+      dyVal,
+      hypNote: `斜辺${fmtNum(L)}/水${fmtNum(dx)}`,
+      msg: `自動算出 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}`
+    };
+  }
+}
+
 function formatLabelText(raw) {
   if (!raw) return '';
   let s = raw.trim();
@@ -504,7 +631,14 @@ function fmtDimVal(n) {
 }
 
 function getDraftSegmentIfValid() {
-  if (formState.editingIdx !== null) return null;
+  if (!formState.dockOpen || formState.editingIdx !== null) return null;
+  const type = (document.getElementById('inputType')?.value || '').trim() || '構造物';
+  if (formState.calcMode === 'hyp') {
+    const res = computeHypotenuseResult();
+    if (!res.valid) return null;
+    if (res.dx === 0 && res.dyVal === 0) return null;
+    return { dx: res.dx, dyType: res.dyType, dyVal: res.dyVal, type, isDraft: true };
+  }
   if (formState.dxStr === '' && formState.dyStr === 'L') return null;
   const dx = parseFloat(formState.dxStr || '0');
   if (isNaN(dx) || dx < 0) return null;
@@ -516,7 +650,6 @@ function getDraftSegmentIfValid() {
     if (dyVal === 0) dyType = 'L';
   }
   if (dx === 0 && dyVal === 0) return null;
-  const type = (document.getElementById('inputType')?.value || '').trim() || '構造物';
   return { dx, dyType, dyVal, type, isDraft: true };
 }
 
@@ -589,7 +722,6 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
         surfaceLines.push({ x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 });
       }
 
-      // 水平寸法（上側）
       if (p.dx > 0) {
         dimH.push({
           x1: Math.min(p.x0, p.x1),
@@ -602,7 +734,6 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
         });
       }
 
-      // 垂直寸法（高さ）
       if (Math.abs(p.dy) >= Math.max(0.0001, minVertDim)) {
         let refX, offDir, offMag;
         if (p.dx === 0) {
@@ -634,7 +765,6 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
         });
       }
 
-      // 下側構造物名称＆境界破線グループ抽出
       const lbl = formatLabelText(t);
       if (lbl) {
         const prevSame = prev && !prev.seg.isDraft && formatLabelText((prev.seg.type || '').trim()) === lbl;
@@ -707,7 +837,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     }
   }
 
-  // 3. 下側構造物名称の配置＋構造物境界破線（引出線なし）の生成
+  // 3. 下側構造物名称＋下側構造物境界破線
   labels.sort((a, b) => a.x - b.x);
   const lblPlaced = [];
   const labelBaseY = minY - Math.max(0.30, txtH * 2.1);
@@ -725,7 +855,6 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     lb.y = labelBaseY - row * rowStep;
     lblPlaced.push({ left, right, row });
 
-    // 構造物の始点と終点の下側に境界を示す破線を生成（幅がある構造物は両端、幅0の垂直構造物はその位置に1本）
     const dividerBottomY = lb.y - txtH * 0.25;
     if (lb.width > 0.001) {
       if (Math.abs(lb.xStart) > 0.001) {
@@ -741,7 +870,6 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     }
   }
 
-  // 同じX座標に重なる境界破線を統合（最も深いyBotと最も高いyTopを採用）
   const mergedDividers = [];
   for (const dv of structDividers) {
     const existing = mergedDividers.find(m => Math.abs(m.x - dv.x) < 0.005);
@@ -774,7 +902,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
 }
 
 // ==========================================
-// 4. 全測点1図面統合 SVGプレビュー描画
+// 4. 全測点1図面統合 SVGプレビュー描画（ズーム連動フォント＆横幅優先フィット）
 // ==========================================
 function renderPreview() {
   const svg = document.getElementById('previewSvg');
@@ -782,7 +910,6 @@ function renderPreview() {
   const sw = rect.width || 360;
   const sh = rect.height || 185;
 
-  // 全測点のジオメトリを縦並びに配置計算
   const buildComposite = (effH) => {
     const items = [];
     let cursorTopY = 0;
@@ -805,43 +932,48 @@ function renderPreview() {
       allMinY = botY;
 
       items.push({ sec, idx, geo, offsetY, topY, botY });
-      cursorTopY = botY - 0.65;
+      cursorTopY = botY - 0.75;
     });
 
     return { items, minX: allMinX, maxX: allMaxX, minY: allMinY, maxY: allMaxY };
   };
 
   if (!viewTransform.initialized) {
-    const rawComp = buildComposite(0.14);
-    const w0 = Math.max(2, rawComp.maxX - rawComp.minX);
-    const h0 = Math.max(1.5, rawComp.maxY - rawComp.minY);
+    // 選択中の測点が横幅基準で画面に大きく収まり、他の測点は下側に配置されるようフィット
+    const activeSec = state.sections[state.activeSectionIdx];
+    const rawActive = computeSectionGeometry(activeSec, state.flipped, true, 0.14);
+    const w0 = Math.max(2, rawActive.bounds.maxX - rawActive.bounds.minX);
+    const h0 = Math.max(1.5, rawActive.bounds.maxY - rawActive.bounds.minY);
     const sc0 = Math.min((sw - 20) / w0, (sh - 34) / h0);
-    const screenEffH = Math.max(0.12, 10.5 / Math.max(12, sc0));
+    const screenEffH = Math.max(0.11, 10.0 / Math.max(15, sc0));
+
     const fitComp = buildComposite(screenEffH);
-    const w = Math.max(2, fitComp.maxX - fitComp.minX);
-    const h = Math.max(1.5, fitComp.maxY - fitComp.minY);
+    const activeItem = fitComp.items[state.activeSectionIdx] || fitComp.items[0];
+    const b = activeItem.geo.bounds;
+    const w = Math.max(2, b.maxX - b.minX);
+    const h = Math.max(1.5, b.maxY - b.minY);
     const sc = Math.min((sw - 20) / w, (sh - 36) / h);
+
     viewTransform.scale = sc;
-    viewTransform.tx = sw / 2 - ((fitComp.minX + fitComp.maxX) / 2) * sc;
-    viewTransform.ty = sh / 2 + ((fitComp.minY + fitComp.maxY) / 2) * sc + 12;
+    viewTransform.tx = sw / 2 - ((b.minX + b.maxX) / 2) * sc;
+    viewTransform.ty = sh / 2 + ((activeItem.topY + activeItem.botY) / 2) * sc + 12;
     viewTransform.initialized = true;
   }
 
   const s = viewTransform.scale;
-  const screenEffH = Math.max(0.10, 10.5 / Math.max(12, s));
+  const screenEffH = Math.max(0.10, 10.0 / Math.max(12, s));
   const comp = buildComposite(screenEffH);
+  const fontPx = Math.max(7.5, Math.min(11.5, s * screenEffH * 0.95));
 
   const toX = x => x * s + viewTransform.tx;
   const toY = y => -y * s + viewTransform.ty;
 
   let out = '';
 
-  // 官民境界ガイド線（全測点を貫通する1本の中心基準線）
   const bx = toX(0);
   out += `<line x1="${bx}" y1="28" x2="${bx}" y2="${sh}" stroke="#f43f5e" stroke-width="1" stroke-dasharray="6,3,1,3" opacity="0.75"/>`;
   out += `<text x="${bx + 4}" y="38" fill="#fda4af" font-size="10">境界</text>`;
 
-  // 左右方位ガイド
   const leftText = state.flipped ? '← 申請地側' : '← 道路側';
   const rightText = state.flipped ? '道路側 →' : '申請地側 →';
   out += `<text x="6" y="${sh - 6}" fill="#94a3b8" font-size="10">${leftText}</text>`;
@@ -851,25 +983,20 @@ function renderPreview() {
     const { sec, idx, geo, offsetY } = item;
     const isActive = idx === state.activeSectionIdx;
 
-    // 測点名ラベル（左端）
     const titleX = toX(geo.bounds.minX + 0.15);
     const titleY = toY(geo.bounds.maxY + offsetY - 0.18);
-    out += `<text x="${titleX}" y="${titleY}" fill="${isActive ? '#38bdf8' : '#94a3b8'}" font-size="10" font-weight="700">${escapeHtml(sec.name)}</text>`;
+    out += `<text x="${titleX}" y="${titleY}" fill="${isActive ? '#38bdf8' : '#94a3b8'}" font-size="${fontPx + 0.5}" font-weight="700">${escapeHtml(sec.name)}</text>`;
 
-    // 各測点の官民境界原点マーカー
     out += `<circle cx="${bx}" cy="${toY(offsetY)}" r="${isActive ? '3.5' : '2.5'}" fill="#f43f5e" opacity="${isActive ? '1' : '0.6'}"/>`;
 
-    // 実測断面折れ線 (白・太線)
     for (const l of geo.surfaceLines) {
       out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#ffffff" stroke-width="${isActive ? '2.4' : '1.8'}" stroke-linecap="round" opacity="${isActive ? '1' : '0.78'}"/>`;
     }
 
-    // 入力中仮プレビュー線 (シアン破線)
     for (const l of geo.draftLines) {
       out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5,3"/>`;
     }
 
-    // 水平寸法線（上側・黄）
     for (const d of geo.dimH) {
       const x1 = toX(d.x1), x2 = toX(d.x2);
       const y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY);
@@ -877,10 +1004,9 @@ function renderPreview() {
       out += `<line x1="${x1}" y1="${y1 - 3}" x2="${x1}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.7" opacity="0.5"/>`;
       out += `<line x1="${x2}" y1="${y2 - 3}" x2="${x2}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.7" opacity="0.5"/>`;
       out += `<line x1="${x1}" y1="${dy}" x2="${x2}" y2="${dy}" stroke="#facc15" stroke-width="1"/>`;
-      out += `<text x="${toX(d.textX)}" y="${dy - 2}" text-anchor="middle" fill="#fef08a" font-size="10" font-family="monospace">${fmtDimVal(d.val)}</text>`;
+      out += `<text x="${toX(d.textX)}" y="${dy - 2}" text-anchor="middle" fill="#fef08a" font-size="${fontPx}" font-family="monospace">${fmtDimVal(d.val)}</text>`;
     }
 
-    // 垂直寸法線（高さ・シアン・回転縦書き）
     for (const d of geo.dimV) {
       const x = toX(d.x1);
       const dx = toX(d.x1 + d.offsetX);
@@ -890,20 +1016,18 @@ function renderPreview() {
       out += `<line x1="${x}" y1="${y1}" x2="${dx + sgn * 2}" y2="${y1}" stroke="#38bdf8" stroke-width="0.7" opacity="0.6"/>`;
       out += `<line x1="${x}" y1="${y2}" x2="${dx + sgn * 2}" y2="${y2}" stroke="#38bdf8" stroke-width="0.7" opacity="0.6"/>`;
       out += `<line x1="${dx}" y1="${y1}" x2="${dx}" y2="${y2}" stroke="#38bdf8" stroke-width="1"/>`;
-      const tx = dx + sgn * 8;
-      out += `<text x="${tx}" y="${midY}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${tx} ${midY})" fill="#7dd3fc" font-size="10" font-family="monospace">${fmtDimVal(d.val)}</text>`;
+      const tx = dx + sgn * (fontPx * 0.75);
+      out += `<text x="${tx}" y="${midY}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${tx} ${midY})" fill="#7dd3fc" font-size="${fontPx}" font-family="monospace">${fmtDimVal(d.val)}</text>`;
     }
 
-    // 下側構造物境界破線（どこからどこまでが同じ構造物かを示す縦破線）
     for (const dv of geo.structDividers) {
       const dx = toX(dv.x);
       out += `<line x1="${dx}" y1="${toY(dv.yTop + offsetY)}" x2="${dx}" y2="${toY(dv.yBot + offsetY)}" stroke="#fda4af" stroke-width="0.9" stroke-dasharray="3,2" opacity="0.8"/>`;
     }
 
-    // 構造物名称（下側・引出線なし）
     for (const lb of geo.labels) {
       const lx = toX(lb.x), ly = toY(lb.y + offsetY);
-      out += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#fda4af" font-size="10" font-weight="600">${escapeHtml(lb.text)}</text>`;
+      out += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#fda4af" font-size="${fontPx}" font-weight="600">${escapeHtml(lb.text)}</text>`;
     }
   }
 
@@ -979,6 +1103,57 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
 
+function openInputDock() {
+  formState.dockOpen = true;
+  if (formState.calcMode === 'hyp') {
+    formState.focus = 'hypL';
+  } else {
+    formState.focus = 'dx';
+  }
+  renderAll();
+}
+
+function closeInputDock() {
+  formState.dockOpen = false;
+  formState.editingIdx = null;
+  formState.insertAfterIdx = null;
+  renderAll();
+}
+
+function setInputMode(mode) {
+  formState.calcMode = mode;
+  if (mode === 'hyp') {
+    formState.focus = 'hypL';
+    document.getElementById('inputTypeHyp').value = document.getElementById('inputType').value;
+  } else {
+    formState.focus = 'dx';
+    document.getElementById('inputType').value = document.getElementById('inputTypeHyp').value;
+  }
+  syncInputDisplay();
+  renderPreview();
+}
+
+function toggleHypSubType() {
+  formState.hypSubType = formState.hypSubType === 'dy' ? 'dx' : 'dy';
+  formState.hypSubStr = '';
+  formState.focus = 'hypSub';
+  syncInputDisplay();
+  renderPreview();
+}
+
+function syncHypType(val) {
+  document.getElementById('inputType').value = val;
+  renderChips();
+  renderPreview();
+}
+
+function promoteRecentStructure(st) {
+  if (!st || st === '構造物') return;
+  const arr = state.recentStructures.filter(x => x !== st);
+  arr.unshift(st);
+  state.recentStructures = arr.slice(0, 18);
+}
+
 function renderSectionBar() {
   const bar = document.getElementById('sectionBar');
   let html = '';
@@ -1014,8 +1189,8 @@ function renderItemList() {
   const list = sec[state.activeSide];
   const container = document.getElementById('itemList');
   if (list.length === 0) {
-    container.innerHTML = `<div style="text-align:center; color:var(--muted); padding:14px; font-size:11px;">
-      区間がありません。下のテンキーから境界(0,0)側より順に追加してください。
+    container.innerHTML = `<div style="text-align:center; color:var(--muted); padding:18px; font-size:12px;">
+      区間がありません。「＋ 新規区間を追加」から境界(0,0)側より順に追加してください。
     </div>`;
     return;
   }
@@ -1023,6 +1198,7 @@ function renderItemList() {
     const dyDisp = seg.dyType === 'L' ? 'L' : `${seg.dyType}${fmtNum(seg.dyVal)}`;
     const outLbl = formatLabelText(seg.type);
     const outNote = outLbl ? `図面文字:「${outLbl}」` : '文字非表示';
+    const hypTag = seg.hypNote ? ` [${escapeHtml(seg.hypNote)}]` : '';
     const isEdit = formState.editingIdx === i;
     const isInsAfter = formState.insertAfterIdx === i;
     return `
@@ -1033,7 +1209,7 @@ function renderItemList() {
             <span class="seg-val">${fmtNum(seg.dx)} / ${dyDisp}</span>
             <span class="seg-type">${escapeHtml(seg.type)}</span>
           </div>
-          <div class="seg-sub">${i === 0 ? '境界起点 → ' : ''}${outNote}</div>
+          <div class="seg-sub">${i === 0 ? '境界起点 → ' : ''}${outNote}${hypTag}</div>
         </div>
         <div class="seg-ops">
           <button onclick="setInsertAfter(${i})">＋挿入</button>
@@ -1049,16 +1225,43 @@ function renderItemList() {
 function renderChips() {
   const curType = document.getElementById('inputType').value.trim();
   const wrap = document.getElementById('structChips');
-  wrap.innerHTML = PRESET_STRUCTURES.map(st =>
+  const top12 = state.recentStructures.slice(0, 12);
+  wrap.innerHTML = top12.map(st =>
     `<button class="chip ${curType === st ? 'selected' : ''}" onclick="selectChip('${st}')">${st}</button>`
   ).join('');
 }
 
 function syncInputDisplay() {
+  const collapsedBar = document.getElementById('dockCollapsedBar');
+  const inputDock = document.getElementById('inputDock');
+  collapsedBar.style.display = formState.dockOpen ? 'none' : 'flex';
+  inputDock.style.display = formState.dockOpen ? 'block' : 'none';
+
+  const isHyp = formState.calcMode === 'hyp';
+  document.getElementById('btnModeNormal').classList.toggle('active', !isHyp);
+  document.getElementById('btnModeHyp').classList.toggle('active', isHyp);
+  document.getElementById('normalInputRow').style.display = isHyp ? 'none' : 'flex';
+  document.getElementById('hypInputSection').style.display = isHyp ? 'block' : 'none';
+
+  // Normal fields
   document.getElementById('valDx').textContent = formState.dxStr || '---';
   document.getElementById('valDy').textContent = formState.dyStr || 'L';
   document.getElementById('boxDx').classList.toggle('active', formState.focus === 'dx');
   document.getElementById('boxDy').classList.toggle('active', formState.focus === 'dy');
+
+  // Hyp fields
+  document.getElementById('valHypL').textContent = formState.hypLStr || '---';
+  document.getElementById('lblHypSub').textContent = formState.hypSubType === 'dy' ? '高低差' : '水平(m)';
+  document.getElementById('valHypSub').textContent = formState.hypSubStr || '---';
+  document.getElementById('boxHypL').classList.toggle('active', formState.focus === 'hypL');
+  document.getElementById('boxHypSub').classList.toggle('active', formState.focus === 'hypSub');
+
+  if (isHyp) {
+    const res = computeHypotenuseResult();
+    const prevEl = document.getElementById('hypCalcPreview');
+    prevEl.style.color = res.valid ? '#34d399' : '#fbbf24';
+    prevEl.innerHTML = `<span>${escapeHtml(res.msg)}</span>`;
+  }
 
   const commitBtn = document.getElementById('commitBtn');
   const cancelBtn = document.getElementById('cancelEditBtn');
@@ -1070,7 +1273,7 @@ function syncInputDisplay() {
     commitBtn.style.gridColumn = 'span 2';
     cancelBtn.style.display = 'block';
   } else if (formState.insertAfterIdx !== null) {
-    modeLbl.textContent = `挿入モード: #${formState.insertAfterIdx + 1} の直後に挿入`;
+    modeLbl.textContent = `挿入: #${formState.insertAfterIdx + 1} の直後`;
     commitBtn.textContent = `＋ #${formState.insertAfterIdx + 1}の後に挿入`;
     commitBtn.style.gridColumn = 'span 2';
     cancelBtn.style.display = 'block';
@@ -1099,6 +1302,7 @@ function resetNewProject() {
     activeSectionIdx: 0,
     activeSide: 'road',
     flipped: false,
+    recentStructures: state.recentStructures,
     options: state.options,
     sections: [{ name: '測点1', road: [], private: [] }],
     layers: state.layers
@@ -1111,6 +1315,7 @@ function resetNewProject() {
 function selectSection(idx) {
   state.activeSectionIdx = idx;
   cancelEdit();
+  resetView();
   renderAll();
 }
 function addSection() {
@@ -1166,40 +1371,68 @@ function setFocusField(f) {
 }
 function selectChip(st) {
   document.getElementById('inputType').value = st;
+  document.getElementById('inputTypeHyp').value = st;
   renderChips();
   renderPreview();
 }
 function onTypeInputChange() {
+  document.getElementById('inputTypeHyp').value = document.getElementById('inputType').value;
   renderChips();
   renderPreview();
 }
 
 function pressKey(ch) {
-  if (formState.focus === 'dx') {
+  const f = formState.focus;
+  if (f === 'dx') {
     if (ch === '.' && formState.dxStr.includes('.')) return;
     if (formState.dxStr === '0' && ch !== '.') formState.dxStr = ch;
     else formState.dxStr += ch;
-  } else {
+  } else if (f === 'dy') {
     if (formState.dyStr === 'L') formState.dyStr = '+';
     if (ch === '.' && formState.dyStr.includes('.')) return;
     formState.dyStr += ch;
+  } else if (f === 'hypL') {
+    if (ch === '.' && formState.hypLStr.includes('.')) return;
+    if (formState.hypLStr === '0' && ch !== '.') formState.hypLStr = ch;
+    else formState.hypLStr += ch;
+  } else if (f === 'hypSub') {
+    if (formState.hypSubStr === 'L') formState.hypSubStr = '+';
+    if (ch === '.' && formState.hypSubStr.includes('.')) return;
+    formState.hypSubStr += ch;
   }
   syncInputDisplay();
   renderPreview();
 }
 
 function pressSpecial(sp) {
-  if (sp === 'L') {
-    formState.dyStr = 'L';
-    formState.focus = 'dy';
-  } else if (sp === '+' || sp === '-') {
-    formState.focus = 'dy';
-    if (formState.dyStr === 'L' || formState.dyStr === '') {
-      formState.dyStr = sp;
-    } else if (formState.dyStr.startsWith('+') || formState.dyStr.startsWith('-')) {
-      formState.dyStr = sp + formState.dyStr.slice(1);
-    } else {
-      formState.dyStr = sp + formState.dyStr;
+  if (formState.calcMode === 'hyp') {
+    if (sp === 'L') {
+      formState.hypSubType = 'dy';
+      formState.hypSubStr = 'L';
+      formState.focus = 'hypSub';
+    } else if (sp === '+' || sp === '-') {
+      formState.focus = 'hypSub';
+      if (formState.hypSubStr === 'L' || formState.hypSubStr === '') {
+        formState.hypSubStr = sp;
+      } else if (formState.hypSubStr.startsWith('+') || formState.hypSubStr.startsWith('-')) {
+        formState.hypSubStr = sp + formState.hypSubStr.slice(1);
+      } else {
+        formState.hypSubStr = sp + formState.hypSubStr;
+      }
+    }
+  } else {
+    if (sp === 'L') {
+      formState.dyStr = 'L';
+      formState.focus = 'dy';
+    } else if (sp === '+' || sp === '-') {
+      formState.focus = 'dy';
+      if (formState.dyStr === 'L' || formState.dyStr === '') {
+        formState.dyStr = sp;
+      } else if (formState.dyStr.startsWith('+') || formState.dyStr.startsWith('-')) {
+        formState.dyStr = sp + formState.dyStr.slice(1);
+      } else {
+        formState.dyStr = sp + formState.dyStr;
+      }
     }
   }
   syncInputDisplay();
@@ -1207,19 +1440,27 @@ function pressSpecial(sp) {
 }
 
 function pressQuickDx(val) {
-  formState.dxStr = val;
-  formState.focus = 'dy';
+  if (formState.calcMode === 'hyp') {
+    if (formState.focus === 'hypL') {
+      formState.hypLStr = val;
+      formState.focus = 'hypSub';
+    } else {
+      formState.hypSubStr = val;
+    }
+  } else {
+    formState.dxStr = val;
+    formState.focus = 'dy';
+  }
   syncInputDisplay();
   renderPreview();
 }
 
 function pressBackspace() {
-  if (formState.focus === 'dx') {
-    formState.dxStr = formState.dxStr.slice(0, -1);
-  } else {
-    if (formState.dyStr === 'L') formState.dyStr = '';
-    else formState.dyStr = formState.dyStr.slice(0, -1);
-  }
+  const f = formState.focus;
+  if (f === 'dx') formState.dxStr = formState.dxStr.slice(0, -1);
+  else if (f === 'dy') formState.dyStr = formState.dyStr === 'L' ? '' : formState.dyStr.slice(0, -1);
+  else if (f === 'hypL') formState.hypLStr = formState.hypLStr.slice(0, -1);
+  else if (f === 'hypSub') formState.hypSubStr = formState.hypSubStr === 'L' ? '' : formState.hypSubStr.slice(0, -1);
   syncInputDisplay();
   renderPreview();
 }
@@ -1227,14 +1468,27 @@ function pressBackspace() {
 function clearCurrentInput() {
   formState.dxStr = '';
   formState.dyStr = 'L';
-  formState.focus = 'dx';
+  formState.hypLStr = '';
+  formState.hypSubStr = '';
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
   document.getElementById('inputType').value = '';
+  document.getElementById('inputTypeHyp').value = '';
   renderChips();
   syncInputDisplay();
   renderPreview();
 }
 
 function parseFormSegment() {
+  const type = document.getElementById('inputType').value.trim() || '構造物';
+  if (formState.calcMode === 'hyp') {
+    const res = computeHypotenuseResult();
+    if (!res.valid) {
+      alert(res.msg);
+      return null;
+    }
+    return { dx: res.dx, dyType: res.dyType, dyVal: res.dyVal, type, hypNote: res.hypNote };
+  }
+
   if (formState.dxStr === '') {
     alert('水平距離を入力してください（垂直立ち上がりは「幅0」をタップ）');
     return null;
@@ -1263,13 +1517,14 @@ function parseFormSegment() {
     }
     if (dyVal === 0) dyType = 'L';
   }
-  const type = document.getElementById('inputType').value.trim() || '構造物';
   return { dx, dyType, dyVal, type };
 }
 
 function commitSegment() {
   const seg = parseFormSegment();
   if (!seg) return;
+  promoteRecentStructure(seg.type);
+
   const list = state.sections[state.activeSectionIdx][state.activeSide];
   if (formState.editingIdx !== null) {
     list[formState.editingIdx] = seg;
@@ -1282,8 +1537,11 @@ function commitSegment() {
   }
   formState.dxStr = '';
   formState.dyStr = 'L';
-  formState.focus = 'dx';
+  formState.hypLStr = '';
+  formState.hypSubStr = '';
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
   document.getElementById('inputType').value = '';
+  document.getElementById('inputTypeHyp').value = '';
   resetView();
   renderAll();
   const itemList = document.getElementById('itemList');
@@ -1292,21 +1550,27 @@ function commitSegment() {
 
 function startEditSegment(idx) {
   const seg = state.sections[state.activeSectionIdx][state.activeSide][idx];
+  formState.dockOpen = true;
+  formState.calcMode = 'normal';
   formState.editingIdx = idx;
   formState.insertAfterIdx = null;
   formState.dxStr = String(seg.dx);
   formState.dyStr = seg.dyType === 'L' ? 'L' : `${seg.dyType}${seg.dyVal}`;
   formState.focus = 'dx';
   document.getElementById('inputType').value = seg.type;
+  document.getElementById('inputTypeHyp').value = seg.type;
   renderAll();
 }
 
 function setInsertAfter(idx) {
+  formState.dockOpen = true;
   formState.insertAfterIdx = (formState.insertAfterIdx === idx) ? null : idx;
   formState.editingIdx = null;
   formState.dxStr = '';
   formState.dyStr = 'L';
-  formState.focus = 'dx';
+  formState.hypLStr = '';
+  formState.hypSubStr = '';
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
   renderAll();
 }
 
@@ -1315,8 +1579,11 @@ function cancelEdit() {
   formState.insertAfterIdx = null;
   formState.dxStr = '';
   formState.dyStr = 'L';
-  formState.focus = 'dx';
+  formState.hypLStr = '';
+  formState.hypSubStr = '';
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
   if (document.getElementById('inputType')) document.getElementById('inputType').value = '';
+  if (document.getElementById('inputTypeHyp')) document.getElementById('inputTypeHyp').value = '';
   renderAll();
 }
 
@@ -1596,7 +1863,6 @@ function buildDXFContent() {
     cursorTopY = geo.bounds.minY + offsetY - 0.8;
   });
 
-  // 全測点を縦に貫通する官民境界基準線
   if (outBoundary && layerMap.surface.enabled && state.sections.length > 0) {
     pushLine(layerMap.surface.safeName, 0, globalBotY, 0, globalTopY, 'CENTER', 1);
   }
