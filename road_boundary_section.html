@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.5</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.7</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -67,7 +67,7 @@
 
   /* Preview Canvas Area */
   .preview-wrap {
-    position: relative; height: 29dvh; min-height: 170px; background: #090d16;
+    position: relative; height: 31dvh; min-height: 180px; background: #090d16;
     border-bottom: 1px solid var(--border); overflow: hidden; flex-shrink: 0;
     touch-action: none;
   }
@@ -99,7 +99,7 @@
   .side-tab.priv.active { color: var(--priv); border-bottom-color: var(--priv); background: rgba(16,185,129,0.12); }
 
   .item-list {
-    flex: 1; overflow-y: auto; padding: 5px 8px; display: flex; flex-direction: column; gap: 4px; min-height: 55px;
+    flex: 1; overflow-y: auto; padding: 5px 8px; display: flex; flex-direction: column; gap: 4px; min-height: 50px;
   }
   .seg-card {
     display: flex; align-items: center; justify-content: space-between;
@@ -188,7 +188,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">道路境界断面 <span class="badge">v1.5</span></div>
+    <div class="brand">道路境界断面 <span class="badge">v1.7</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()">保存</button>
@@ -278,26 +278,26 @@
         </div>
         <div>
           <label style="font-size:11px; color:var(--muted);">文字コード</label>
-          <select id="dxfEncoding">
+          <select id="dxfEncoding" onchange="syncOptionsFromUI()">
             <option value="sjis" selected>Shift-JIS（国産CAD標準）</option>
             <option value="utf8">UTF-8（最新AutoCAD等）</option>
           </select>
         </div>
         <div>
           <label style="font-size:11px; color:var(--muted);">文字高さ (m)</label>
-          <input type="number" id="dxfTextHeight" value="0.12" step="0.01" min="0.03" onchange="renderPreview()">
+          <input type="number" id="dxfTextHeight" value="0.12" step="0.01" min="0.03" onchange="syncOptionsFromUI(); renderPreview();">
         </div>
         <div>
           <label style="font-size:11px; color:var(--muted);">垂直寸法を出す最小高低差(m)</label>
-          <input type="number" id="optMinVertDim" value="0.05" step="0.01" min="0" onchange="renderPreview()">
+          <input type="number" id="optMinVertDim" value="0.05" step="0.01" min="0" onchange="syncOptionsFromUI(); renderPreview();">
         </div>
       </div>
       <label class="chk">
-        <input type="checkbox" id="optCleanLabel" checked onchange="renderAll()">
+        <input type="checkbox" id="optCleanLabel" checked onchange="syncOptionsFromUI(); renderAll();">
         「天端」を非表示にし、先頭の「以下」を削除する
       </label>
       <label class="chk">
-        <input type="checkbox" id="optBoundaryLine" checked>
+        <input type="checkbox" id="optBoundaryLine" checked onchange="syncOptionsFromUI();">
         官民境界位置（X=0）に一点鎖線の基準補助線を出力する
       </label>
       <div style="font-size:12px; font-weight:700; margin-top:4px;">レイヤ・色分け・出力ON/OFF</div>
@@ -359,14 +359,14 @@ function encodeStringBytes(str, encoding) {
 }
 
 // ==========================================
-// 2. アプリ状態＆オートセーブ管理
+// 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v15';
+const STORAGE_KEY = 'road_boundary_section_state_v17';
 
 const PRESET_STRUCTURES = [
-  'AS車道', 'AS歩道', '側溝', '側溝(蓋無)', 'L型側溝',
-  '歩車道B', 'CB', '間知BL', '張りコン', '擁壁',
-  '土', '法面', '砂利', 'ブロック天端', '間知天端', '以下CB天端', '以下土'
+  'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝',
+  '歩車道B', '地先境界B', 'CB', '重力式擁壁', '間知BL',
+  '張りコン', '土', '法面', '砂利', 'ブロック天端', '擁壁天端', '以下宅地'
 ];
 
 function createDefaultState() {
@@ -374,25 +374,35 @@ function createDefaultState() {
     activeSectionIdx: 0,
     activeSide: 'road',
     flipped: false,
-    cleanLabel: true,
+    options: {
+      textHeight: 0.12,
+      minVertDim: 0.05,
+      cleanLabel: true,
+      boundaryLine: true,
+      encoding: 'sjis'
+    },
     sections: [
       {
         name: '測点1',
         road: [
-          { dx: 5.64, dyType: '-', dyVal: 0.2, type: 'AS車道' },
-          { dx: 0.72, dyType: 'L', dyVal: 0,   type: '側溝' },
-          { dx: 0,    dyType: '+', dyVal: 0.2, type: '歩車道B' },
-          { dx: 0.15, dyType: 'L', dyVal: 0,   type: 'ブロック天端' },
-          { dx: 2.24, dyType: '+', dyVal: 0.5, type: 'AS歩道' },
-          { dx: 0.5,  dyType: '+', dyVal: 1.0, type: '間知BL' },
-          { dx: 0.5,  dyType: 'L', dyVal: 0,   type: '間知天端' },
-          { dx: 2.0,  dyType: 'L', dyVal: 0,   type: '以下土' }
+          { dx: 4.50, dyType: '-', dyVal: 0.09, type: 'AS車道' },
+          { dx: 0.30, dyType: '-', dyVal: 0.02, type: 'L型側溝' },
+          { dx: 0.15, dyType: '+', dyVal: 0.15, type: 'L型側溝' },
+          { dx: 1.80, dyType: '+', dyVal: 0.03, type: 'AS歩道' },
+          { dx: 0,    dyType: '+', dyVal: 0.12, type: '地先境界B' },
+          { dx: 0.12, dyType: 'L', dyVal: 0,    type: 'ブロック天端' },
+          { dx: 0.80, dyType: 'L', dyVal: 0,    type: '以下土' }
         ],
         private: [
-          { dx: 0.72, dyType: 'L', dyVal: 0,    type: '側溝' },
-          { dx: 0.3,  dyType: '+', dyVal: 0.02, type: '張りコン' },
-          { dx: 0,    dyType: '+', dyVal: 0.54, type: 'CB' },
-          { dx: 2.0,  dyType: 'L', dyVal: 0,    type: '以下CB天端' }
+          { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝' },
+          { dx: 0,    dyType: '-', dyVal: 0.35, type: 'U字溝' },
+          { dx: 0.30, dyType: 'L', dyVal: 0,    type: 'U字溝' },
+          { dx: 0,    dyType: '+', dyVal: 0.35, type: 'U字溝' },
+          { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝天端' },
+          { dx: 0.45, dyType: '+', dyVal: 1.25, type: '重力式擁壁' },
+          { dx: 0.25, dyType: 'L', dyVal: 0,    type: '擁壁天端' },
+          { dx: 0,    dyType: '+', dyVal: 0.20, type: 'フェンス基礎' },
+          { dx: 1.50, dyType: 'L', dyVal: 0,    type: '以下宅地' }
         ]
       }
     ],
@@ -400,7 +410,7 @@ function createDefaultState() {
       { key: 'surface', enabled: true, name: 'DANMEN_LINE', label: '断面折れ線', color: 7 },
       { key: 'dimH',    enabled: true, name: 'SUNPOU_H',    label: '水平寸法(上)', color: 2 },
       { key: 'dimV',    enabled: true, name: 'SUNPOU_V',    label: '垂直寸法(高)', color: 4 },
-      { key: 'text',    enabled: true, name: 'MOJI_NAME',   label: '構造物名・測点', color: 1 }
+      { key: 'text',    enabled: true, name: 'MOJI_NAME',   label: '構造物名・境界破線', color: 1 }
     ]
   };
 }
@@ -413,6 +423,7 @@ let state = (function loadSavedState() {
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
         const def = createDefaultState();
         const merged = Object.assign(def, parsed);
+        merged.options = Object.assign(def.options, parsed.options || {});
         merged.layers = (merged.layers || def.layers).filter(l => l.key !== 'structure');
         merged.activeSectionIdx = Math.min(merged.activeSectionIdx || 0, merged.sections.length - 1);
         return merged;
@@ -428,6 +439,24 @@ function saveStateToLocal() {
   } catch (e) {}
 }
 
+function applyOptionsToUI() {
+  if (!state.options) return;
+  document.getElementById('dxfTextHeight').value = state.options.textHeight;
+  document.getElementById('optMinVertDim').value = state.options.minVertDim;
+  document.getElementById('optCleanLabel').checked = state.options.cleanLabel;
+  document.getElementById('optBoundaryLine').checked = state.options.boundaryLine;
+  document.getElementById('dxfEncoding').value = state.options.encoding;
+}
+
+function syncOptionsFromUI() {
+  state.options.textHeight = parseFloat(document.getElementById('dxfTextHeight').value) || 0.12;
+  state.options.minVertDim = parseFloat(document.getElementById('optMinVertDim').value) ?? 0.05;
+  state.options.cleanLabel = document.getElementById('optCleanLabel').checked;
+  state.options.boundaryLine = document.getElementById('optBoundaryLine').checked;
+  state.options.encoding = document.getElementById('dxfEncoding').value;
+  saveStateToLocal();
+}
+
 let formState = {
   focus: 'dx',
   dxStr: '',
@@ -439,12 +468,12 @@ let formState = {
 let viewTransform = { scale: 1, tx: 0, ty: 0, initialized: false };
 
 // ==========================================
-// 3. ジオメトリ＆エッジケース対応配置エンジン
+// 3. ジオメトリ＆下側構造物境界破線エンジン（Round 7）
 // ==========================================
 function formatLabelText(raw) {
   if (!raw) return '';
   let s = raw.trim();
-  const clean = document.getElementById('optCleanLabel') ? document.getElementById('optCleanLabel').checked : state.cleanLabel;
+  const clean = state.options ? state.options.cleanLabel : true;
   if (clean) {
     if (s.includes('天端')) return '';
     s = s.replace(/^以下/, '');
@@ -492,15 +521,16 @@ function getDraftSegmentIfValid() {
 }
 
 function computeSectionGeometry(section, flipped, includeDraft = false, effectiveTextH = null) {
-  const dxfTxtH = parseFloat(document.getElementById('dxfTextHeight')?.value) || 0.12;
+  const dxfTxtH = state.options?.textHeight || 0.12;
   const txtH = effectiveTextH || dxfTxtH;
-  const minVertDim = parseFloat(document.getElementById('optMinVertDim')?.value ?? 0.05);
+  const minVertDim = state.options?.minVertDim ?? 0.05;
 
   const surfaceLines = [];
   const draftLines = [];
   const dimH = [];
   const dimV = [];
   const labels = [];
+  const structDividers = [];
 
   const sides = flipped
     ? [{ key: 'private', dirX: -1 }, { key: 'road', dirX: 1 }]
@@ -567,7 +597,8 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
           x2: Math.max(p.x0, p.x1),
           y2: p.x0 < p.x1 ? p.y1 : p.y0,
           val: p.dx,
-          tier: 0
+          tier: 0,
+          textX: 0
         });
       }
 
@@ -576,14 +607,21 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
         let refX, offDir, offMag;
         if (p.dx === 0) {
           refX = p.x0;
-          const nextW = next ? next.dx : 0;
-          const prevW = prev ? prev.dx : 0;
-          offDir = (nextW > 0 && nextW < 0.35 && prevW >= 0.45) ? -p.dirX : p.dirX;
-          offMag = 0.24;
+          if (p.dy < 0) {
+            offDir = p.dirX;
+            offMag = Math.min(0.22, (next && next.dx > 0) ? next.dx * 0.45 : 0.22);
+          } else {
+            offDir = -p.dirX;
+            offMag = Math.min(0.22, (prev && prev.dx > 0) ? prev.dx * 0.45 : 0.22);
+          }
+          if (offMag < 0.08) {
+            offDir = p.dirX;
+            offMag = 0.22;
+          }
         } else {
           refX = p.x1;
           offDir = -p.dirX;
-          offMag = Math.min(0.28, p.dx * 0.35);
+          offMag = Math.min(0.26, p.dx * 0.35);
         }
         dimV.push({
           x1: refX,
@@ -596,20 +634,36 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
         });
       }
 
-      // 下側構造物名称
+      // 下側構造物名称＆境界破線グループ抽出
       const lbl = formatLabelText(t);
       if (lbl) {
-        const baseX = p.dx > 0 ? (p.x0 + p.x1) / 2 : (p.x0 + p.dirX * 0.25);
-        labels.push({
-          x: baseX,
-          anchorX: (p.x0 + p.x1) / 2,
-          anchorY: Math.min(p.y0, p.y1),
-          y: 0,
-          text: lbl,
-          width: p.dx,
-          row: 0,
-          needsLeader: false
-        });
+        const prevSame = prev && !prev.seg.isDraft && formatLabelText((prev.seg.type || '').trim()) === lbl;
+        if (!prevSame) {
+          let endX = p.x1;
+          let endY = p.y1;
+          for (let k = i + 1; k < pts.length; k++) {
+            if (pts[k].seg.isDraft) break;
+            if (formatLabelText((pts[k].seg.type || '').trim()) === lbl) {
+              endX = pts[k].x1;
+              endY = pts[k].y1;
+            } else {
+              break;
+            }
+          }
+          const spanW = Math.abs(endX - p.x0);
+          const baseX = spanW > 0 ? (p.x0 + endX) / 2 : (p.x0 + p.dirX * 0.22);
+          labels.push({
+            x: baseX,
+            xStart: p.x0,
+            yStart: p.y0,
+            xEnd: endX,
+            yEnd: endY,
+            y: 0,
+            text: lbl,
+            width: spanW,
+            row: 0
+          });
+        }
       }
     }
   }
@@ -619,10 +673,11 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
   const dimPlaced = [];
   for (let i = 0; i < dimH.length; i++) {
     const d = dimH[i];
-    const wText = estimateTextWidth(fmtDimVal(d.val), txtH) + txtH * 1.4;
+    const wText = estimateTextWidth(fmtDimVal(d.val), txtH) + txtH * 1.3;
     const mid = (d.x1 + d.x2) / 2;
-    const spanLeft = mid - wText / 2;
-    const spanRight = mid + wText / 2;
+    d.textX = mid;
+    const spanLeft = Math.min(d.x1, mid - wText / 2);
+    const spanRight = Math.max(d.x2, mid + wText / 2);
 
     let tier = 0;
     while (dimPlaced.some(p => p.tier === tier && !(spanRight <= p.left || spanLeft >= p.right))) {
@@ -644,18 +699,18 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     const cur = dimV[i];
     for (let j = 0; j < i; j++) {
       const prevD = dimV[j];
-      const sameX = Math.abs((cur.x1 + cur.offsetX) - (prevD.x1 + prevD.offsetX)) < txtH * 2.4;
-      const overlapY = !(cur.y2 <= prevD.y1 - 0.05 || cur.y1 >= prevD.y2 + 0.05);
+      const sameX = Math.abs((cur.x1 + cur.offsetX) - (prevD.x1 + prevD.offsetX)) < txtH * 2.3;
+      const overlapY = !(cur.y2 <= prevD.y1 - 0.04 || cur.y1 >= prevD.y2 + 0.04);
       if (sameX && overlapY) {
-        cur.offsetX += cur.offDir * (txtH * 2.5);
+        cur.offsetX += cur.offDir * (txtH * 2.4);
       }
     }
   }
 
-  // 3. 下側構造物名称のバウンディングボックス衝突回避
+  // 3. 下側構造物名称の配置＋構造物境界破線（引出線なし）の生成
   labels.sort((a, b) => a.x - b.x);
   const lblPlaced = [];
-  const labelBaseY = minY - Math.max(0.28, txtH * 2.0);
+  const labelBaseY = minY - Math.max(0.30, txtH * 2.1);
   const rowStep = Math.max(0.22, txtH * 1.75);
   for (let i = 0; i < labels.length; i++) {
     const lb = labels[i];
@@ -668,9 +723,36 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     }
     lb.row = row;
     lb.y = labelBaseY - row * rowStep;
-    lb.needsLeader = row >= 1 || Math.abs(lb.x - lb.anchorX) > 0.08 || Math.abs(lb.anchorY - lb.y) > 0.45;
     lblPlaced.push({ left, right, row });
+
+    // 構造物の始点と終点の下側に境界を示す破線を生成（幅がある構造物は両端、幅0の垂直構造物はその位置に1本）
+    const dividerBottomY = lb.y - txtH * 0.25;
+    if (lb.width > 0.001) {
+      if (Math.abs(lb.xStart) > 0.001) {
+        structDividers.push({ x: lb.xStart, yTop: lb.yStart - 0.03, yBot: dividerBottomY });
+      }
+      if (Math.abs(lb.xEnd) > 0.001) {
+        structDividers.push({ x: lb.xEnd, yTop: lb.yEnd - 0.03, yBot: dividerBottomY });
+      }
+    } else {
+      if (Math.abs(lb.xStart) > 0.001) {
+        structDividers.push({ x: lb.xStart, yTop: Math.min(lb.yStart, lb.yEnd) - 0.03, yBot: dividerBottomY });
+      }
+    }
   }
+
+  // 同じX座標に重なる境界破線を統合（最も深いyBotと最も高いyTopを採用）
+  const mergedDividers = [];
+  for (const dv of structDividers) {
+    const existing = mergedDividers.find(m => Math.abs(m.x - dv.x) < 0.005);
+    if (existing) {
+      existing.yTop = Math.max(existing.yTop, dv.yTop);
+      existing.yBot = Math.min(existing.yBot, dv.yBot);
+    } else {
+      mergedDividers.push({ ...dv });
+    }
+  }
+
   const maxLblRow = labels.reduce((m, l) => Math.max(m, l.row), 0);
 
   const totalRoad = (section.road || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
@@ -680,7 +762,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
   const botBound = labelBaseY - maxLblRow * rowStep - txtH * 1.5;
 
   return {
-    surfaceLines, draftLines, dimH, dimV, labels, txtH,
+    surfaceLines, draftLines, dimH, dimV, labels, structDividers: mergedDividers, txtH,
     bounds: {
       minX: minX - 0.75,
       maxX: maxX + 0.75,
@@ -692,46 +774,71 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
 }
 
 // ==========================================
-// 4. リアルタイムSVGプレビュー描画
+// 4. 全測点1図面統合 SVGプレビュー描画
 // ==========================================
 function renderPreview() {
   const svg = document.getElementById('previewSvg');
-  const sec = state.sections[state.activeSectionIdx];
-
   const rect = svg.getBoundingClientRect();
   const sw = rect.width || 360;
-  const sh = rect.height || 180;
+  const sh = rect.height || 185;
+
+  // 全測点のジオメトリを縦並びに配置計算
+  const buildComposite = (effH) => {
+    const items = [];
+    let cursorTopY = 0;
+    let allMinX = -2, allMaxX = 2, allMaxY = 0, allMinY = 0;
+
+    state.sections.forEach((sec, idx) => {
+      const geo = computeSectionGeometry(sec, state.flipped, idx === state.activeSectionIdx, effH);
+      const offsetY = idx === 0 ? 0 : (cursorTopY - geo.bounds.maxY);
+      const topY = geo.bounds.maxY + offsetY;
+      const botY = geo.bounds.minY + offsetY;
+
+      if (idx === 0) {
+        allMinX = geo.bounds.minX;
+        allMaxX = geo.bounds.maxX;
+        allMaxY = topY;
+      } else {
+        allMinX = Math.min(allMinX, geo.bounds.minX);
+        allMaxX = Math.max(allMaxX, geo.bounds.maxX);
+      }
+      allMinY = botY;
+
+      items.push({ sec, idx, geo, offsetY, topY, botY });
+      cursorTopY = botY - 0.65;
+    });
+
+    return { items, minX: allMinX, maxX: allMaxX, minY: allMinY, maxY: allMaxY };
+  };
 
   if (!viewTransform.initialized) {
-    const rawGeo = computeSectionGeometry(sec, state.flipped, true, 0.14);
-    const w0 = Math.max(2, rawGeo.bounds.maxX - rawGeo.bounds.minX);
-    const h0 = Math.max(1.5, rawGeo.bounds.maxY - rawGeo.bounds.minY);
+    const rawComp = buildComposite(0.14);
+    const w0 = Math.max(2, rawComp.maxX - rawComp.minX);
+    const h0 = Math.max(1.5, rawComp.maxY - rawComp.minY);
     const sc0 = Math.min((sw - 20) / w0, (sh - 34) / h0);
-    const screenEffH = Math.max(0.12, 10.5 / Math.max(15, sc0));
-    const geoFit = computeSectionGeometry(sec, state.flipped, true, screenEffH);
-    const b = geoFit.bounds;
-    const w = Math.max(2, b.maxX - b.minX);
-    const h = Math.max(1.5, b.maxY - b.minY);
+    const screenEffH = Math.max(0.12, 10.5 / Math.max(12, sc0));
+    const fitComp = buildComposite(screenEffH);
+    const w = Math.max(2, fitComp.maxX - fitComp.minX);
+    const h = Math.max(1.5, fitComp.maxY - fitComp.minY);
     const sc = Math.min((sw - 20) / w, (sh - 36) / h);
     viewTransform.scale = sc;
-    viewTransform.tx = sw / 2 - ((b.minX + b.maxX) / 2) * sc;
-    viewTransform.ty = sh / 2 + ((b.minY + b.maxY) / 2) * sc + 12;
+    viewTransform.tx = sw / 2 - ((fitComp.minX + fitComp.maxX) / 2) * sc;
+    viewTransform.ty = sh / 2 + ((fitComp.minY + fitComp.maxY) / 2) * sc + 12;
     viewTransform.initialized = true;
   }
 
   const s = viewTransform.scale;
-  const screenEffH = Math.max(0.10, 10.5 / Math.max(15, s));
-  const geo = computeSectionGeometry(sec, state.flipped, true, screenEffH);
+  const screenEffH = Math.max(0.10, 10.5 / Math.max(12, s));
+  const comp = buildComposite(screenEffH);
 
   const toX = x => x * s + viewTransform.tx;
   const toY = y => -y * s + viewTransform.ty;
 
   let out = '';
 
-  // 官民境界ガイド線
+  // 官民境界ガイド線（全測点を貫通する1本の中心基準線）
   const bx = toX(0);
   out += `<line x1="${bx}" y1="28" x2="${bx}" y2="${sh}" stroke="#f43f5e" stroke-width="1" stroke-dasharray="6,3,1,3" opacity="0.75"/>`;
-  out += `<circle cx="${bx}" cy="${toY(0)}" r="3.5" fill="#f43f5e"/>`;
   out += `<text x="${bx + 4}" y="38" fill="#fda4af" font-size="10">境界</text>`;
 
   // 左右方位ガイド
@@ -740,54 +847,74 @@ function renderPreview() {
   out += `<text x="6" y="${sh - 6}" fill="#94a3b8" font-size="10">${leftText}</text>`;
   out += `<text x="${sw - 6}" y="${sh - 6}" text-anchor="end" fill="#94a3b8" font-size="10">${rightText}</text>`;
 
-  // 実測断面折れ線 (白・太線)
-  for (const l of geo.surfaceLines) {
-    out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1)}" x2="${toX(l.x2)}" y2="${toY(l.y2)}" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>`;
-  }
+  for (const item of comp.items) {
+    const { sec, idx, geo, offsetY } = item;
+    const isActive = idx === state.activeSectionIdx;
 
-  // 入力中仮プレビュー線 (シアン破線)
-  for (const l of geo.draftLines) {
-    out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1)}" x2="${toX(l.x2)}" y2="${toY(l.y2)}" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5,3"/>`;
-  }
+    // 測点名ラベル（左端）
+    const titleX = toX(geo.bounds.minX + 0.15);
+    const titleY = toY(geo.bounds.maxY + offsetY - 0.18);
+    out += `<text x="${titleX}" y="${titleY}" fill="${isActive ? '#38bdf8' : '#94a3b8'}" font-size="10" font-weight="700">${escapeHtml(sec.name)}</text>`;
 
-  // 水平寸法線（上側・黄）
-  for (const d of geo.dimH) {
-    const x1 = toX(d.x1), x2 = toX(d.x2);
-    const y1 = toY(d.y1), y2 = toY(d.y2);
-    const dy = toY(d.dimY);
-    out += `<line x1="${x1}" y1="${y1 - 3}" x2="${x1}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.7" opacity="0.55"/>`;
-    out += `<line x1="${x2}" y1="${y2 - 3}" x2="${x2}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.7" opacity="0.55"/>`;
-    out += `<line x1="${x1}" y1="${dy}" x2="${x2}" y2="${dy}" stroke="#facc15" stroke-width="1"/>`;
-    out += `<text x="${(x1 + x2) / 2}" y="${dy - 2}" text-anchor="middle" fill="#fef08a" font-size="10" font-family="monospace">${fmtDimVal(d.val)}</text>`;
-  }
+    // 各測点の官民境界原点マーカー
+    out += `<circle cx="${bx}" cy="${toY(offsetY)}" r="${isActive ? '3.5' : '2.5'}" fill="#f43f5e" opacity="${isActive ? '1' : '0.6'}"/>`;
 
-  // 垂直寸法線（高さ・シアン・回転縦書き）
-  for (const d of geo.dimV) {
-    const x = toX(d.x1);
-    const dx = toX(d.x1 + d.offsetX);
-    const y1 = toY(d.y1), y2 = toY(d.y2);
-    const midY = (y1 + y2) / 2;
-    const sgn = d.offsetX >= 0 ? 1 : -1;
-    out += `<line x1="${x}" y1="${y1}" x2="${dx + sgn * 2}" y2="${y1}" stroke="#38bdf8" stroke-width="0.7" opacity="0.65"/>`;
-    out += `<line x1="${x}" y1="${y2}" x2="${dx + sgn * 2}" y2="${y2}" stroke="#38bdf8" stroke-width="0.7" opacity="0.65"/>`;
-    out += `<line x1="${dx}" y1="${y1}" x2="${dx}" y2="${y2}" stroke="#38bdf8" stroke-width="1"/>`;
-    const tx = dx + sgn * 8;
-    out += `<text x="${tx}" y="${midY}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${tx} ${midY})" fill="#7dd3fc" font-size="10" font-family="monospace">${fmtDimVal(d.val)}</text>`;
-  }
-
-  // 構造物名称（下側・多段＋引出線）
-  for (const lb of geo.labels) {
-    const lx = toX(lb.x), ly = toY(lb.y);
-    if (lb.needsLeader) {
-      out += `<line x1="${toX(lb.anchorX)}" y1="${toY(lb.anchorY) + 3}" x2="${lx}" y2="${ly - 9}" stroke="#fda4af" stroke-width="0.7" stroke-dasharray="2,2" opacity="0.75"/>`;
+    // 実測断面折れ線 (白・太線)
+    for (const l of geo.surfaceLines) {
+      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#ffffff" stroke-width="${isActive ? '2.4' : '1.8'}" stroke-linecap="round" opacity="${isActive ? '1' : '0.78'}"/>`;
     }
-    out += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#fda4af" font-size="10" font-weight="600">${escapeHtml(lb.text)}</text>`;
+
+    // 入力中仮プレビュー線 (シアン破線)
+    for (const l of geo.draftLines) {
+      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5,3"/>`;
+    }
+
+    // 水平寸法線（上側・黄）
+    for (const d of geo.dimH) {
+      const x1 = toX(d.x1), x2 = toX(d.x2);
+      const y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY);
+      const dy = toY(d.dimY + offsetY);
+      out += `<line x1="${x1}" y1="${y1 - 3}" x2="${x1}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.7" opacity="0.5"/>`;
+      out += `<line x1="${x2}" y1="${y2 - 3}" x2="${x2}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.7" opacity="0.5"/>`;
+      out += `<line x1="${x1}" y1="${dy}" x2="${x2}" y2="${dy}" stroke="#facc15" stroke-width="1"/>`;
+      out += `<text x="${toX(d.textX)}" y="${dy - 2}" text-anchor="middle" fill="#fef08a" font-size="10" font-family="monospace">${fmtDimVal(d.val)}</text>`;
+    }
+
+    // 垂直寸法線（高さ・シアン・回転縦書き）
+    for (const d of geo.dimV) {
+      const x = toX(d.x1);
+      const dx = toX(d.x1 + d.offsetX);
+      const y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY);
+      const midY = (y1 + y2) / 2;
+      const sgn = d.offsetX >= 0 ? 1 : -1;
+      out += `<line x1="${x}" y1="${y1}" x2="${dx + sgn * 2}" y2="${y1}" stroke="#38bdf8" stroke-width="0.7" opacity="0.6"/>`;
+      out += `<line x1="${x}" y1="${y2}" x2="${dx + sgn * 2}" y2="${y2}" stroke="#38bdf8" stroke-width="0.7" opacity="0.6"/>`;
+      out += `<line x1="${dx}" y1="${y1}" x2="${dx}" y2="${y2}" stroke="#38bdf8" stroke-width="1"/>`;
+      const tx = dx + sgn * 8;
+      out += `<text x="${tx}" y="${midY}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${tx} ${midY})" fill="#7dd3fc" font-size="10" font-family="monospace">${fmtDimVal(d.val)}</text>`;
+    }
+
+    // 下側構造物境界破線（どこからどこまでが同じ構造物かを示す縦破線）
+    for (const dv of geo.structDividers) {
+      const dx = toX(dv.x);
+      out += `<line x1="${dx}" y1="${toY(dv.yTop + offsetY)}" x2="${dx}" y2="${toY(dv.yBot + offsetY)}" stroke="#fda4af" stroke-width="0.9" stroke-dasharray="3,2" opacity="0.8"/>`;
+    }
+
+    // 構造物名称（下側・引出線なし）
+    for (const lb of geo.labels) {
+      const lx = toX(lb.x), ly = toY(lb.y + offsetY);
+      out += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#fda4af" font-size="10" font-weight="600">${escapeHtml(lb.text)}</text>`;
+    }
   }
 
   svg.innerHTML = out;
 
-  document.getElementById('hudInfo').innerHTML =
-    `<b>${escapeHtml(sec.name)}</b>｜道:${fmtDimVal(geo.totals.road)} 申:${fmtDimVal(geo.totals.priv)} 計:${fmtDimVal(geo.totals.all)}m`;
+  const activeSec = state.sections[state.activeSectionIdx];
+  const activeGeo = comp.items[state.activeSectionIdx]?.geo;
+  if (activeSec && activeGeo) {
+    document.getElementById('hudInfo').innerHTML =
+      `<b>${escapeHtml(activeSec.name)}</b>(${state.sections.length}断面)｜道:${fmtDimVal(activeGeo.totals.road)} 申:${fmtDimVal(activeGeo.totals.priv)} 計:${fmtDimVal(activeGeo.totals.all)}m`;
+  }
 }
 
 function resetView() {
@@ -972,7 +1099,7 @@ function resetNewProject() {
     activeSectionIdx: 0,
     activeSide: 'road',
     flipped: false,
-    cleanLabel: true,
+    options: state.options,
     sections: [{ name: '測点1', road: [], private: [] }],
     layers: state.layers
   };
@@ -984,7 +1111,6 @@ function resetNewProject() {
 function selectSection(idx) {
   state.activeSectionIdx = idx;
   cancelEdit();
-  resetView();
   renderAll();
 }
 function addSection() {
@@ -1235,9 +1361,12 @@ function importJSON(e) {
     try {
       const parsed = JSON.parse(ev.target.result);
       if (parsed && Array.isArray(parsed.sections)) {
-        state = Object.assign(state, parsed);
+        const def = createDefaultState();
+        state = Object.assign(def, parsed);
+        state.options = Object.assign(def.options, parsed.options || {});
         state.layers = state.layers.filter(l => l.key !== 'structure');
         state.activeSectionIdx = 0;
+        applyOptionsToUI();
         resetView();
         renderAll();
       }
@@ -1250,7 +1379,7 @@ function importJSON(e) {
 }
 
 // ==========================================
-// 7. DXF出力（CAD禁止文字サニタイズ＆寸法ブロック完備）
+// 7. DXF出力（1図面縦並び統合＆下側構造物境界破線出力）
 // ==========================================
 function sanitizeLayerName(name, fallback) {
   const cleaned = String(name || '').replace(/[<>\\\/":;?*|,=\s]/g, '_').replace(/^_+|_+$/g, '');
@@ -1258,6 +1387,7 @@ function sanitizeLayerName(name, fallback) {
 }
 
 function openDxfModal() {
+  applyOptionsToUI();
   const wrap = document.getElementById('layerSettings');
   wrap.innerHTML = state.layers.map((ly, idx) => `
     <div class="layer-row">
@@ -1271,8 +1401,8 @@ function openDxfModal() {
 }
 
 function buildDXFContent() {
-  const txtH = parseFloat(document.getElementById('dxfTextHeight').value) || 0.12;
-  const outBoundary = document.getElementById('optBoundaryLine').checked;
+  const txtH = state.options.textHeight || 0.12;
+  const outBoundary = state.options.boundaryLine;
   const arrowSz = txtH * 0.72;
 
   const layerMap = {};
@@ -1301,10 +1431,12 @@ function buildDXFContent() {
   add(0, 'SECTION');
   add(2, 'TABLES');
 
-  add(0, 'TABLE'); add(2, 'LTYPE'); add(70, 2);
+  add(0, 'TABLE'); add(2, 'LTYPE'); add(70, 3);
   add(0, 'LTYPE'); add(2, 'CONTINUOUS'); add(70, 0); add(3, 'Solid line'); add(72, 65); add(73, 0); add(40, '0.0');
   add(0, 'LTYPE'); add(2, 'CENTER'); add(70, 0); add(3, '____ _ ____'); add(72, 65); add(73, 4); add(40, '0.5');
   add(49, '0.3'); add(49, '-0.075'); add(49, '0.05'); add(49, '-0.075');
+  add(0, 'LTYPE'); add(2, 'DASHED'); add(70, 0); add(3, '__ __ __ __'); add(72, 65); add(73, 2); add(40, '0.16');
+  add(49, '0.10'); add(49, '-0.06');
   add(0, 'ENDTAB');
 
   add(0, 'TABLE'); add(2, 'LAYER'); add(70, state.layers.length + 1);
@@ -1420,16 +1552,18 @@ function buildDXFContent() {
   };
 
   let cursorTopY = 0;
+  let globalTopY = 0;
+  let globalBotY = 0;
+
   state.sections.forEach((sec, idx) => {
     const geo = computeSectionGeometry(sec, state.flipped, false, txtH);
     const offsetY = (idx === 0 ? 0 : cursorTopY - geo.bounds.maxY);
 
+    if (idx === 0) globalTopY = geo.bounds.maxY + offsetY;
+    globalBotY = geo.bounds.minY + offsetY;
+
     if (layerMap.text.enabled) {
       pushText(layerMap.text.safeName, geo.bounds.minX + 0.25, geo.bounds.maxY + offsetY - 0.12, txtH * 1.25, sec.name, false);
-    }
-
-    if (outBoundary && layerMap.surface.enabled) {
-      pushLine(layerMap.surface.safeName, 0, geo.bounds.minY + offsetY + 0.1, 0, geo.bounds.maxY + offsetY - 0.1, 'CENTER', 1);
     }
 
     if (layerMap.surface.enabled) {
@@ -1451,16 +1585,21 @@ function buildDXFContent() {
     }
 
     if (layerMap.text.enabled) {
+      for (const dv of geo.structDividers) {
+        pushLine(layerMap.text.safeName, dv.x, dv.yTop + offsetY, dv.x, dv.yBot + offsetY, 'DASHED');
+      }
       for (const lb of geo.labels) {
-        if (lb.needsLeader) {
-          pushLine(layerMap.text.safeName, lb.anchorX, lb.anchorY + offsetY - 0.04, lb.x, lb.y + offsetY + txtH * 1.1);
-        }
         pushText(layerMap.text.safeName, lb.x, lb.y + offsetY, txtH, lb.text, true);
       }
     }
 
     cursorTopY = geo.bounds.minY + offsetY - 0.8;
   });
+
+  // 全測点を縦に貫通する官民境界基準線
+  if (outBoundary && layerMap.surface.enabled && state.sections.length > 0) {
+    pushLine(layerMap.surface.safeName, 0, globalBotY, 0, globalTopY, 'CENTER', 1);
+  }
 
   // BLOCKS SECTION
   add(0, 'SECTION');
@@ -1494,7 +1633,7 @@ function buildDXFContent() {
 }
 
 function downloadDXF() {
-  const enc = document.getElementById('dxfEncoding').value;
+  const enc = state.options.encoding || 'sjis';
   let fname = document.getElementById('dxfFileName').value.trim() || '道路境界断面図.dxf';
   if (!fname.toLowerCase().endsWith('.dxf')) fname += '.dxf';
 
@@ -1511,6 +1650,7 @@ window.addEventListener('resize', () => {
   viewTransform.initialized = false;
   renderPreview();
 });
+applyOptionsToUI();
 renderAll();
 </script>
 </body>
