@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v2.0</title>
+<title>道路境界断面図 現場入力＆DXF出力 v2.1</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -67,7 +67,7 @@
 
   /* Preview Canvas Area */
   .preview-wrap {
-    position: relative; height: 31dvh; min-height: 175px; background: #090d16;
+    position: relative; height: 30dvh; min-height: 170px; background: #090d16;
     border-bottom: 1px solid var(--border); overflow: hidden; flex-shrink: 0;
     touch-action: none;
   }
@@ -99,7 +99,7 @@
   .side-tab.priv.active { color: var(--priv); border-bottom-color: var(--priv); background: rgba(16,185,129,0.12); }
 
   .item-list {
-    flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; min-height: 55px;
+    flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; min-height: 52px;
   }
   .seg-card {
     display: flex; align-items: center; justify-content: space-between;
@@ -151,7 +151,7 @@
     display: flex; gap: 4px; align-items: center; margin-bottom: 4px;
   }
   .type-box {
-    width: 106px; flex-shrink: 0;
+    width: 104px; flex-shrink: 0;
   }
   .type-box input {
     padding: 5px 6px; font-size: 12px; font-weight: 600;
@@ -163,7 +163,7 @@
   }
   .disp-box.active { border-color: var(--accent); background: #0c192c; box-shadow: inset 0 0 0 1px var(--accent); }
   .disp-box.overwrite .disp-val {
-    background: rgba(56, 189, 248, 0.28);
+    background: rgba(56, 189, 248, 0.30);
     padding: 0 3px;
     border-radius: 3px;
   }
@@ -184,16 +184,24 @@
   }
   .chip.selected { background: var(--accent-dark); border-color: var(--accent); color: #fff; }
 
-  /* 5-Column Calculator-Aligned Keypad */
+  /* 5-Column Calculator-Aligned Keypad (確定ボタン縦2段抜き・はみ出し完全防止) */
   .keypad {
     display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
   }
-  .keypad button { padding: 7px 2px; font-size: 14px; font-weight: 700; }
+  .keypad button {
+    padding: 7px 2px; font-size: 15px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
   .keypad button.op-l { background: #1e3a5f; color: #7dd3fc; font-size: 12px; }
-  .keypad button.op-sign { background: #312e81; color: #c7d2fe; font-size: 15px; }
+  .keypad button.op-sign { background: #312e81; color: #c7d2fe; font-size: 17px; font-weight: 800; }
   .keypad button.op-tab { background: #0369a1; border-color: #38bdf8; color: #fff; font-size: 12px; }
-  .keypad button.op-dot { font-size: 16px; background: #1e293b; }
-  .keypad button.op-add { background: #059669; border-color: #34d399; color: #fff; font-size: 13px; }
+  .keypad button.op-dot { font-size: 18px; background: #1e293b; }
+  .keypad button.op-clear { background: #92400e; border-color: #f59e0b; color: #fef3c7; font-size: 11px; }
+  .keypad button.op-cancel { background: #475569; border-color: #94a3b8; color: #fff; font-size: 11px; }
+  .keypad button.op-add {
+    background: #059669; border-color: #34d399; color: #fff; font-size: 14px;
+    grid-row: span 2;
+  }
 
   /* Modal */
   .modal-backdrop {
@@ -229,7 +237,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">道路境界断面 <span class="badge">v2.0</span></div>
+    <div class="brand">道路境界断面 <span class="badge">v2.1</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()">保存</button>
@@ -312,31 +320,34 @@
 
       <div class="chips-grid" id="structChips"></div>
 
-      <!-- 電卓準拠配列（0・小数点・⌫を下段に配置＋「次へ ⇥」タブ送りボタン実装） -->
+      <!-- ブラッシュアップ版 5列×4行テンキー（確定ボタン縦2段抜き・はみ出しゼロ設計） -->
       <div class="keypad">
+        <!-- Row 1 -->
         <button onclick="pressKey('7')">7</button>
         <button onclick="pressKey('8')">8</button>
         <button onclick="pressKey('9')">9</button>
         <button class="op-l" onclick="pressSpecial('L')">L (0)</button>
         <button class="op-l" onclick="pressQuickDx('0')">幅0</button>
 
+        <!-- Row 2 -->
         <button onclick="pressKey('4')">4</button>
         <button onclick="pressKey('5')">5</button>
         <button onclick="pressKey('6')">6</button>
-        <button class="op-sign" onclick="pressSpecial('+')">+</button>
-        <button class="op-sign" onclick="pressSpecial('-')">-</button>
+        <button class="op-sign" onclick="pressSpecial('+')">＋</button>
+        <button class="op-sign" onclick="pressSpecial('-')">－</button>
 
+        <!-- Row 3 -->
         <button onclick="pressKey('1')">1</button>
         <button onclick="pressKey('2')">2</button>
         <button onclick="pressKey('3')">3</button>
-        <button class="op-tab" style="grid-column: span 2;" onclick="advanceFocus()">次へ ⇥</button>
+        <button class="op-tab" onclick="advanceFocus()">次へ ⇥</button>
+        <button id="commitBtn" class="op-add" onclick="commitSegment()">追加</button>
 
-        <button onclick="pressKey('0')">0</button>
+        <!-- Row 4 (5列目はRow 3のcommitBtnが縦2段占有) -->
+        <button onclick="pressKey('0')" title="0を2回押すと自動で「0.」になります">0</button>
         <button class="op-dot" onclick="pressKey('.')">.</button>
         <button onclick="pressBackspace()">⌫</button>
-        <button class="warn" onclick="clearCurrentInput()">クリア</button>
-        <button id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">取消</button>
-        <button id="commitBtn" class="op-add" onclick="commitSegment()">追加</button>
+        <button id="clearOrCancelBtn" class="op-clear" onclick="handleClearOrCancel()">クリア</button>
       </div>
     </div>
   </div>
@@ -440,7 +451,7 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v20';
+const STORAGE_KEY = 'road_boundary_section_state_v21';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -502,7 +513,7 @@ function createDefaultState() {
 
 let state = (function loadSavedState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('road_boundary_section_state_v19');
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('road_boundary_section_state_v20');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
@@ -552,7 +563,7 @@ let formState = {
   dockOpen: false,
   calcMode: 'normal',
   focus: 'dx',
-  overwritePending: false, // フォーカス直後に入力したら既存数値を上書きするフラグ
+  overwritePending: false,
   dxStr: '',
   dyStr: 'L',
   hypLStr: '',
@@ -930,7 +941,7 @@ function renderPreview() {
   const svg = document.getElementById('previewSvg');
   const rect = svg.getBoundingClientRect();
   const sw = rect.width || 360;
-  const sh = rect.height || 185;
+  const sh = rect.height || 180;
 
   const buildComposite = (effH) => {
     const items = [];
@@ -1118,7 +1129,7 @@ function resetView() {
 })();
 
 // ==========================================
-// 5. UIレンダリング＆テンキー操作（Tab送り＆上書きフォーカス対応）
+// 5. UIレンダリング＆テンキー操作（確定ボタン縦2段＆00→0.スマート入力）
 // ==========================================
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
@@ -1291,24 +1302,32 @@ function syncInputDisplay() {
   }
 
   const commitBtn = document.getElementById('commitBtn');
-  const cancelBtn = document.getElementById('cancelEditBtn');
+  const clearOrCancelBtn = document.getElementById('clearOrCancelBtn');
   const modeLbl = document.getElementById('modeLabel');
 
   if (formState.editingIdx !== null) {
     modeLbl.textContent = `編集中: #${formState.editingIdx + 1} を修正`;
-    commitBtn.textContent = `✓ 更新`;
-    commitBtn.style.gridColumn = 'span 1';
-    cancelBtn.style.display = 'block';
+    commitBtn.textContent = '✓ 更新';
+    clearOrCancelBtn.textContent = '取消';
+    clearOrCancelBtn.className = 'op-cancel';
   } else if (formState.insertAfterIdx !== null) {
     modeLbl.textContent = `挿入: #${formState.insertAfterIdx + 1} の直後`;
-    commitBtn.textContent = `＋ 挿入`;
-    commitBtn.style.gridColumn = 'span 1';
-    cancelBtn.style.display = 'block';
+    commitBtn.textContent = '＋ 挿入';
+    clearOrCancelBtn.textContent = '取消';
+    clearOrCancelBtn.className = 'op-cancel';
   } else {
     modeLbl.textContent = '新規追加（境界側から外側へ）';
     commitBtn.textContent = '追加';
-    commitBtn.style.gridColumn = 'span 1';
-    cancelBtn.style.display = 'none';
+    clearOrCancelBtn.textContent = 'クリア';
+    clearOrCancelBtn.className = 'op-clear';
+  }
+}
+
+function handleClearOrCancel() {
+  if (formState.editingIdx !== null || formState.insertAfterIdx !== null) {
+    cancelEdit();
+  } else {
+    clearCurrentInput();
   }
 }
 
@@ -1394,11 +1413,10 @@ function toggleFlip() {
 
 function setFocusField(f) {
   formState.focus = f;
-  formState.overwritePending = true; // フォーカスし直した際に上書き待機状態にする
+  formState.overwritePending = true;
   syncInputDisplay();
 }
 
-// Tabキー相当の次フォーカス送り
 function advanceFocus() {
   if (formState.calcMode === 'hyp') {
     formState.focus = (formState.focus === 'hypL') ? 'hypSub' : 'hypL';
@@ -1436,7 +1454,9 @@ function pressKey(ch) {
       formState.overwritePending = false;
     } else {
       if (ch === '.' && formState.dxStr.includes('.')) return;
-      if (formState.dxStr === '0' && ch !== '.') formState.dxStr = ch;
+      // 「0」入力後にさらに「0」を押すと自動で「0.」に変換するスマート小数補完
+      if (formState.dxStr === '0' && ch === '0') formState.dxStr = '0.';
+      else if (formState.dxStr === '0' && ch !== '.') formState.dxStr = ch;
       else formState.dxStr += ch;
     }
   } else if (f === 'dy') {
@@ -1446,7 +1466,11 @@ function pressKey(ch) {
     } else {
       if (formState.dyStr === 'L') formState.dyStr = '+';
       if (ch === '.' && formState.dyStr.includes('.')) return;
-      formState.dyStr += ch;
+      if ((formState.dyStr === '+0' || formState.dyStr === '-0') && ch === '0') {
+        formState.dyStr += '.';
+      } else {
+        formState.dyStr += ch;
+      }
     }
   } else if (f === 'hypL') {
     if (formState.overwritePending) {
@@ -1454,7 +1478,8 @@ function pressKey(ch) {
       formState.overwritePending = false;
     } else {
       if (ch === '.' && formState.hypLStr.includes('.')) return;
-      if (formState.hypLStr === '0' && ch !== '.') formState.hypLStr = ch;
+      if (formState.hypLStr === '0' && ch === '0') formState.hypLStr = '0.';
+      else if (formState.hypLStr === '0' && ch !== '.') formState.hypLStr = ch;
       else formState.hypLStr += ch;
     }
   } else if (f === 'hypSub') {
@@ -1468,7 +1493,11 @@ function pressKey(ch) {
     } else {
       if (formState.hypSubStr === 'L') formState.hypSubStr = '+';
       if (ch === '.' && formState.hypSubStr.includes('.')) return;
-      formState.hypSubStr += ch;
+      if ((formState.hypSubStr === '0' || formState.hypSubStr === '+0' || formState.hypSubStr === '-0') && ch === '0') {
+        formState.hypSubStr += '.';
+      } else {
+        formState.hypSubStr += ch;
+      }
     }
   }
   syncInputDisplay();
