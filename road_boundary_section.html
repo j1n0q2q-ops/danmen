@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.8</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.9</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -150,9 +150,15 @@
   .input-row {
     display: flex; gap: 4px; align-items: center; margin-bottom: 4px;
   }
+  .type-box {
+    width: 106px; flex-shrink: 0;
+  }
+  .type-box input {
+    padding: 5px 6px; font-size: 12px; font-weight: 600;
+  }
   .disp-box {
     flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 5px;
-    padding: 4px 6px; font-family: monospace; font-size: 13px; cursor: pointer;
+    padding: 5px 6px; font-family: monospace; font-size: 13px; cursor: pointer;
     display: flex; justify-content: space-between; align-items: center; min-width: 0;
   }
   .disp-box.active { border-color: var(--accent); background: #0c192c; box-shadow: inset 0 0 0 1px var(--accent); }
@@ -173,13 +179,14 @@
   }
   .chip.selected { background: var(--accent-dark); border-color: var(--accent); color: #fff; }
 
+  /* 5-Column Ergonomic Keypad */
   .keypad {
-    display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
   }
-  .keypad button { padding: 6px 2px; font-size: 13px; font-weight: 700; }
-  .keypad button.op-l { background: #1e3a5f; color: #7dd3fc; }
-  .keypad button.op-sign { background: #312e81; color: #c7d2fe; }
-  .keypad button.op-add { background: #059669; border-color: #34d399; color: #fff; }
+  .keypad button { padding: 7px 2px; font-size: 14px; font-weight: 700; }
+  .keypad button.op-l { background: #1e3a5f; color: #7dd3fc; font-size: 12px; }
+  .keypad button.op-sign { background: #312e81; color: #c7d2fe; font-size: 15px; }
+  .keypad button.op-add { background: #059669; border-color: #34d399; color: #fff; font-size: 13px; }
 
   /* Modal */
   .modal-backdrop {
@@ -215,7 +222,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">道路境界断面 <span class="badge">v1.8</span></div>
+    <div class="brand">道路境界断面 <span class="badge">v1.9</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()">保存</button>
@@ -260,8 +267,11 @@
         </div>
       </div>
 
-      <!-- Normal Input Row -->
+      <!-- Normal Input Row（構造物名欄を先頭に配置） -->
       <div class="input-row" id="normalInputRow">
+        <div class="type-box">
+          <input type="text" id="inputType" value="" placeholder="構造物名" oninput="onTypeInputChange()">
+        </div>
         <div class="disp-box active" id="boxDx" onclick="setFocusField('dx')">
           <span class="disp-label">水平(m)</span>
           <span id="valDx">---</span>
@@ -270,14 +280,14 @@
           <span class="disp-label">高低差</span>
           <span id="valDy">L</span>
         </div>
-        <div style="width:110px;">
-          <input type="text" id="inputType" value="" placeholder="構造物名" oninput="onTypeInputChange()">
-        </div>
       </div>
 
-      <!-- Hypotenuse Input Row -->
+      <!-- Hypotenuse Input Row（構造物名欄を先頭に配置） -->
       <div id="hypInputSection" style="display:none;">
         <div class="input-row">
+          <div class="type-box" style="width:94px;">
+            <input type="text" id="inputTypeHyp" value="" placeholder="構造物名" oninput="syncHypType(this.value)">
+          </div>
           <div class="disp-box active" id="boxHypL" onclick="setFocusField('hypL')">
             <span class="disp-label">斜辺L</span>
             <span id="valHypL">---</span>
@@ -287,9 +297,6 @@
             <span id="valHypSub">---</span>
           </div>
           <button style="padding:5px 6px; font-size:10px;" onclick="toggleHypSubType()" title="既知の辺を高さと水平で切替">高⇔水</button>
-          <div style="width:96px;">
-            <input type="text" id="inputTypeHyp" value="" placeholder="構造物名" oninput="syncHypType(this.value)">
-          </div>
         </div>
         <div class="hyp-preview-line" id="hypCalcPreview">
           <span>斜辺長と高低差(または水平)を入力してください</span>
@@ -298,31 +305,30 @@
 
       <div class="chips-grid" id="structChips"></div>
 
+      <!-- 5列構成の広幅テンキー（0.15 / 0.50 を削除し視認性と押しやすさを向上） -->
       <div class="keypad">
         <button onclick="pressKey('7')">7</button>
         <button onclick="pressKey('8')">8</button>
         <button onclick="pressKey('9')">9</button>
         <button class="op-l" onclick="pressSpecial('L')">L (0)</button>
-        <button class="op-sign" onclick="pressSpecial('+')">+</button>
-        <button class="op-sign" onclick="pressSpecial('-')">-</button>
+        <button class="op-l" onclick="pressQuickDx('0')">幅0</button>
 
         <button onclick="pressKey('4')">4</button>
         <button onclick="pressKey('5')">5</button>
         <button onclick="pressKey('6')">6</button>
-        <button onclick="pressQuickDx('0')">幅0</button>
-        <button onclick="pressQuickDx('0.15')">0.15</button>
-        <button onclick="pressQuickDx('0.5')">0.50</button>
+        <button class="op-sign" onclick="pressSpecial('+')">+</button>
+        <button class="op-sign" onclick="pressSpecial('-')">-</button>
 
         <button onclick="pressKey('1')">1</button>
         <button onclick="pressKey('2')">2</button>
         <button onclick="pressKey('3')">3</button>
         <button onclick="pressKey('0')">0</button>
         <button onclick="pressKey('.')">.</button>
-        <button onclick="pressBackspace()">⌫</button>
 
-        <button class="warn" style="grid-column: span 2;" onclick="clearCurrentInput()">クリア</button>
-        <button id="cancelEditBtn" style="grid-column: span 2; display:none;" onclick="cancelEdit()">取消</button>
-        <button id="commitBtn" class="op-add" style="grid-column: span 4;" onclick="commitSegment()">＋ 追加</button>
+        <button onclick="pressBackspace()">⌫</button>
+        <button class="warn" onclick="clearCurrentInput()">クリア</button>
+        <button id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">取消</button>
+        <button id="commitBtn" class="op-add" style="grid-column: span 3;" onclick="commitSegment()">追加</button>
       </div>
     </div>
   </div>
@@ -426,12 +432,18 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v18';
+const STORAGE_KEY = 'road_boundary_section_state_v19';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
-  'CB', '重力式擁壁', '間知BL', '法面', '土', '以下宅地'
+  'CB', '擁壁', '間知BL', '法面', '土', '張コン'
 ];
+
+function migrateStructureName(name) {
+  if (name === '重力式擁壁') return '擁壁';
+  if (name === '以下宅地') return '張コン';
+  return name;
+}
 
 function createDefaultState() {
   return {
@@ -464,10 +476,10 @@ function createDefaultState() {
           { dx: 0.30, dyType: 'L', dyVal: 0,    type: 'U字溝' },
           { dx: 0,    dyType: '+', dyVal: 0.35, type: 'U字溝' },
           { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝天端' },
-          { dx: 0.45, dyType: '+', dyVal: 1.25, type: '重力式擁壁', hypNote: '斜辺1.33' },
+          { dx: 0.45, dyType: '+', dyVal: 1.25, type: '擁壁', hypNote: '斜辺1.33' },
           { dx: 0.25, dyType: 'L', dyVal: 0,    type: '擁壁天端' },
           { dx: 0,    dyType: '+', dyVal: 0.20, type: 'フェンス基礎' },
-          { dx: 1.50, dyType: 'L', dyVal: 0,    type: '以下宅地' }
+          { dx: 1.50, dyType: 'L', dyVal: 0,    type: '張コン' }
         ]
       }
     ],
@@ -482,14 +494,19 @@ function createDefaultState() {
 
 let state = (function loadSavedState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('road_boundary_section_state_v18');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
         const def = createDefaultState();
         const merged = Object.assign(def, parsed);
         merged.options = Object.assign(def.options, parsed.options || {});
-        merged.recentStructures = Array.isArray(parsed.recentStructures) ? parsed.recentStructures : [...DEFAULT_STRUCTURES];
+        const rec = Array.isArray(parsed.recentStructures) ? parsed.recentStructures.map(migrateStructureName) : [...DEFAULT_STRUCTURES];
+        merged.recentStructures = Array.from(new Set([...rec, ...DEFAULT_STRUCTURES]));
+        merged.sections.forEach(sec => {
+          (sec.road || []).forEach(s => { s.type = migrateStructureName(s.type); });
+          (sec.private || []).forEach(s => { s.type = migrateStructureName(s.type); });
+        });
         merged.layers = (merged.layers || def.layers).filter(l => l.key !== 'structure');
         merged.activeSectionIdx = Math.min(merged.activeSectionIdx || 0, merged.sections.length - 1);
         return merged;
@@ -525,12 +542,12 @@ function syncOptionsFromUI() {
 
 let formState = {
   dockOpen: false,
-  calcMode: 'normal', // 'normal' | 'hyp'
-  focus: 'dx',        // 'dx' | 'dy' | 'hypL' | 'hypSub'
+  calcMode: 'normal',
+  focus: 'dx',
   dxStr: '',
   dyStr: 'L',
   hypLStr: '',
-  hypSubType: 'dy',   // 'dy' (高低差が既知) | 'dx' (水平が既知)
+  hypSubType: 'dy',
   hypSubStr: '',
   editingIdx: null,
   insertAfterIdx: null
@@ -539,7 +556,7 @@ let formState = {
 let viewTransform = { scale: 1, tx: 0, ty: 0, initialized: false };
 
 // ==========================================
-// 3. 斜辺計算＆ジオメトリ配置エンジン（Round 8）
+// 3. 斜辺計算＆ジオメトリ配置エンジン
 // ==========================================
 function round2Floor(val) {
   return Math.floor(Math.abs(val) * 100 + 1e-9) / 100;
@@ -576,7 +593,6 @@ function computeHypotenuseResult() {
       msg: `自動算出 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}`
     };
   } else {
-    // 水平距離が既知で高低差を求める場合（符号は + または - で指定、省略時は +）
     let sign = '+';
     let numPart = rawSub;
     if (rawSub.startsWith('-')) { sign = '-'; numPart = rawSub.slice(1); }
@@ -798,7 +814,6 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     }
   }
 
-  // 1. 水平寸法のバウンディングボックス衝突回避
   dimH.sort((a, b) => a.x1 - b.x1);
   const dimPlaced = [];
   for (let i = 0; i < dimH.length; i++) {
@@ -823,7 +838,6 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     d.dimY = dimBaseY + d.tier * tierStep;
   });
 
-  // 2. 垂直寸法同士のX/Y干渉回避
   dimV.sort((a, b) => (a.x1 + a.offsetX) - (b.x1 + b.offsetX));
   for (let i = 1; i < dimV.length; i++) {
     const cur = dimV[i];
@@ -837,7 +851,6 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     }
   }
 
-  // 3. 下側構造物名称＋下側構造物境界破線
   labels.sort((a, b) => a.x - b.x);
   const lblPlaced = [];
   const labelBaseY = minY - Math.max(0.30, txtH * 2.1);
@@ -902,7 +915,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
 }
 
 // ==========================================
-// 4. 全測点1図面統合 SVGプレビュー描画（ズーム連動フォント＆横幅優先フィット）
+// 4. 全測点1図面統合 SVGプレビュー描画
 // ==========================================
 function renderPreview() {
   const svg = document.getElementById('previewSvg');
@@ -939,7 +952,6 @@ function renderPreview() {
   };
 
   if (!viewTransform.initialized) {
-    // 選択中の測点が横幅基準で画面に大きく収まり、他の測点は下側に配置されるようフィット
     const activeSec = state.sections[state.activeSectionIdx];
     const rawActive = computeSectionGeometry(activeSec, state.flipped, true, 0.14);
     const w0 = Math.max(2, rawActive.bounds.maxX - rawActive.bounds.minX);
@@ -1105,11 +1117,7 @@ function escapeHtml(s) {
 
 function openInputDock() {
   formState.dockOpen = true;
-  if (formState.calcMode === 'hyp') {
-    formState.focus = 'hypL';
-  } else {
-    formState.focus = 'dx';
-  }
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
   renderAll();
 }
 
@@ -1243,13 +1251,11 @@ function syncInputDisplay() {
   document.getElementById('normalInputRow').style.display = isHyp ? 'none' : 'flex';
   document.getElementById('hypInputSection').style.display = isHyp ? 'block' : 'none';
 
-  // Normal fields
   document.getElementById('valDx').textContent = formState.dxStr || '---';
   document.getElementById('valDy').textContent = formState.dyStr || 'L';
   document.getElementById('boxDx').classList.toggle('active', formState.focus === 'dx');
   document.getElementById('boxDy').classList.toggle('active', formState.focus === 'dy');
 
-  // Hyp fields
   document.getElementById('valHypL').textContent = formState.hypLStr || '---';
   document.getElementById('lblHypSub').textContent = formState.hypSubType === 'dy' ? '高低差' : '水平(m)';
   document.getElementById('valHypSub').textContent = formState.hypSubStr || '---';
@@ -1279,8 +1285,8 @@ function syncInputDisplay() {
     cancelBtn.style.display = 'block';
   } else {
     modeLbl.textContent = '新規追加（境界側から外側へ）';
-    commitBtn.textContent = '＋ 境界側から追加';
-    commitBtn.style.gridColumn = 'span 4';
+    commitBtn.textContent = '追加';
+    commitBtn.style.gridColumn = 'span 3';
     cancelBtn.style.display = 'none';
   }
 }
@@ -1372,7 +1378,13 @@ function setFocusField(f) {
 function selectChip(st) {
   document.getElementById('inputType').value = st;
   document.getElementById('inputTypeHyp').value = st;
+  if (formState.calcMode === 'hyp') {
+    if (formState.hypLStr === '') formState.focus = 'hypL';
+  } else {
+    if (formState.dxStr === '') formState.focus = 'dx';
+  }
   renderChips();
+  syncInputDisplay();
   renderPreview();
 }
 function onTypeInputChange() {
