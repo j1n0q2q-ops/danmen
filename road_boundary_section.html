@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.1</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.2</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -36,7 +36,7 @@
     gap: 6px; flex-shrink: 0;
   }
   .brand { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .badge { font-size: 10px; background: var(--accent-dark); padding: 2px 5px; border-radius: 4px; }
+  .badge { font-size: 10px; background: #0369a1; border: 1px solid var(--accent); padding: 1px 5px; border-radius: 4px; }
   .header-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
   button {
     background: var(--btn-bg); color: var(--text); border: 1px solid var(--border);
@@ -44,6 +44,7 @@
     cursor: pointer; touch-action: manipulation;
   }
   button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.35; pointer-events: none; }
   button.primary { background: var(--accent-dark); border-color: var(--accent); color: #fff; }
   button.success { background: #059669; border-color: #34d399; color: #fff; }
   button.warn { background: #b45309; border-color: #f59e0b; color: #fff; }
@@ -66,7 +67,7 @@
 
   /* Preview Canvas Area */
   .preview-wrap {
-    position: relative; height: 34dvh; min-height: 190px; background: #090d16;
+    position: relative; height: 35dvh; min-height: 195px; background: #090d16;
     border-bottom: 1px solid var(--border); overflow: hidden; flex-shrink: 0;
     touch-action: none;
   }
@@ -76,11 +77,11 @@
     display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
   }
   .hud-info {
-    background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.88); border: 1px solid var(--border);
     padding: 4px 8px; border-radius: 5px; font-size: 11px; line-height: 1.4;
   }
   .hud-btns { display: flex; gap: 4px; pointer-events: auto; }
-  .hud-btns button { padding: 4px 8px; font-size: 11px; background: rgba(30, 41, 59, 0.9); }
+  .hud-btns button { padding: 4px 8px; font-size: 11px; background: rgba(30, 41, 59, 0.92); }
 
   /* Editor Area */
   .editor-area {
@@ -91,11 +92,11 @@
     border-bottom: 1px solid var(--border); flex-shrink: 0;
   }
   .side-tab {
-    padding: 8px; text-align: center; font-weight: 700; font-size: 13px;
+    padding: 7px; text-align: center; font-weight: 700; font-size: 13px;
     border-bottom: 3px solid transparent; color: var(--muted); cursor: pointer;
   }
-  .side-tab.road.active { color: var(--road); border-bottom-color: var(--road); background: rgba(245,158,11,0.1); }
-  .side-tab.priv.active { color: var(--priv); border-bottom-color: var(--priv); background: rgba(16,185,129,0.1); }
+  .side-tab.road.active { color: var(--road); border-bottom-color: var(--road); background: rgba(245,158,11,0.12); }
+  .side-tab.priv.active { color: var(--priv); border-bottom-color: var(--priv); background: rgba(16,185,129,0.12); }
 
   .item-list {
     flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px;
@@ -105,7 +106,8 @@
     background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
     padding: 6px 8px; gap: 6px;
   }
-  .seg-card.editing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .seg-card.editing { border-color: var(--accent); background: #172554; box-shadow: 0 0 0 1px var(--accent); }
+  .seg-card.insert-after { border-bottom: 3px solid #34d399; }
   .seg-idx {
     width: 22px; height: 22px; border-radius: 50%; background: var(--panel-light);
     display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0;
@@ -121,16 +123,20 @@
   .input-dock {
     background: #131c2e; border-top: 1px solid var(--border); padding: 6px 8px; flex-shrink: 0;
   }
+  .mode-banner {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: #7dd3fc; margin-bottom: 4px; padding: 0 2px;
+  }
   .input-row {
-    display: flex; gap: 6px; align-items: center; margin-bottom: 5px;
+    display: flex; gap: 5px; align-items: center; margin-bottom: 5px;
   }
   .disp-box {
     flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 5px;
     padding: 5px 8px; font-family: monospace; font-size: 14px; cursor: pointer;
-    display: flex; justify-content: space-between; align-items: center;
+    display: flex; justify-content: space-between; align-items: center; min-width: 0;
   }
-  .disp-box.active { border-color: var(--accent); background: #0c192c; }
-  .disp-label { font-size: 10px; color: var(--muted); font-family: sans-serif; }
+  .disp-box.active { border-color: var(--accent); background: #0c192c; box-shadow: inset 0 0 0 1px var(--accent); }
+  .disp-label { font-size: 10px; color: var(--muted); font-family: sans-serif; white-space: nowrap; }
   .chips-scroll {
     display: flex; gap: 4px; overflow-x: auto; padding-bottom: 5px; margin-bottom: 4px;
   }
@@ -145,17 +151,17 @@
   .keypad button { padding: 8px 2px; font-size: 14px; font-weight: 700; }
   .keypad button.op-l { background: #1e3a5f; color: #7dd3fc; }
   .keypad button.op-sign { background: #312e81; color: #c7d2fe; }
-  .keypad button.op-add { grid-column: span 2; background: #059669; border-color: #34d399; color: #fff; }
+  .keypad button.op-add { background: #059669; border-color: #34d399; color: #fff; }
 
   /* Modal */
   .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    position: fixed; inset: 0; background: rgba(0,0,0,0.78);
     display: none; align-items: center; justify-content: center; padding: 12px; z-index: 100;
   }
   .modal-backdrop.open { display: flex; }
   .modal {
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    width: 100%; max-width: 520px; max-height: 90dvh; display: flex; flex-direction: column;
+    width: 100%; max-width: 540px; max-height: 90dvh; display: flex; flex-direction: column;
   }
   .modal-head {
     padding: 10px 14px; border-bottom: 1px solid var(--border);
@@ -171,7 +177,7 @@
     border-radius: 5px; padding: 7px 9px; font-size: 13px;
   }
   .layer-row {
-    display: grid; grid-template-columns: 24px 1fr 90px 64px; gap: 6px; align-items: center;
+    display: grid; grid-template-columns: 24px 1fr 100px 64px; gap: 6px; align-items: center;
     background: var(--bg); padding: 6px 8px; border-radius: 5px; border: 1px solid var(--border);
   }
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -181,7 +187,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">道路境界断面図 <span class="badge">v1.1 GAN-R1</span></div>
+    <div class="brand">道路境界断面図 <span class="badge">v1.2 GAN-R2</span></div>
     <div class="header-actions">
       <button onclick="openMemoModal()">メモ貼付</button>
       <button onclick="exportJSON()">JSON保存</button>
@@ -208,17 +214,21 @@
     <div class="side-tabs" id="sideTabs"></div>
     <div class="item-list" id="itemList"></div>
     <div class="input-dock">
+      <div class="mode-banner">
+        <span id="modeLabel">新規追加モード（末尾に追加）</span>
+        <span style="color:var(--muted);">カードタップで編集 / 「＋挿入」で途中挿入</span>
+      </div>
       <div class="input-row">
         <div class="disp-box active" id="boxDx" onclick="setFocusField('dx')">
-          <span class="disp-label">水平距離(m)</span>
-          <span id="valDx">0.72</span>
+          <span class="disp-label">水平(m)</span>
+          <span id="valDx"></span>
         </div>
         <div class="disp-box" id="boxDy" onclick="setFocusField('dy')">
-          <span class="disp-label">高低差(m / L)</span>
+          <span class="disp-label">高低差</span>
           <span id="valDy">L</span>
         </div>
-        <div style="width:115px;">
-          <input type="text" id="inputType" value="側溝" placeholder="構造物名" onchange="onTypeInputChange()">
+        <div style="width:120px;">
+          <input type="text" id="inputType" value="" placeholder="構造物名" oninput="onTypeInputChange()">
         </div>
       </div>
       <div class="chips-scroll" id="structChips"></div>
@@ -245,8 +255,8 @@
         <button onclick="pressBackspace()">⌫</button>
 
         <button class="warn" style="grid-column: span 2;" onclick="clearCurrentInput()">クリア</button>
-        <button id="cancelEditBtn" style="grid-column: span 2; display:none;" onclick="cancelEdit()">編集取消</button>
-        <button id="commitBtn" class="op-add" style="grid-column: span 4;" onclick="commitSegment()">＋ 境界側から追加</button>
+        <button id="cancelEditBtn" style="grid-column: span 2; display:none;" onclick="cancelEdit()">取消</button>
+        <button id="commitBtn" class="op-add" style="grid-column: span 4;" onclick="commitSegment()">＋ 追加</button>
       </div>
     </div>
   </div>
@@ -299,17 +309,24 @@ AS車道│側溝│歩車道B│ブロック天端│AS歩道│間知BL│間�
           </select>
         </div>
         <div>
-          <label style="font-size:11px; color:var(--muted);">複数断面の縦間隔 (m)</label>
-          <input type="number" id="dxfRowGap" value="4.5" step="0.5" min="1">
+          <label style="font-size:11px; color:var(--muted);">文字高さ (m)</label>
+          <input type="number" id="dxfTextHeight" value="0.12" step="0.01" min="0.03" onchange="renderPreview()">
         </div>
         <div>
-          <label style="font-size:11px; color:var(--muted);">文字高さ (m)</label>
-          <input type="number" id="dxfTextHeight" value="0.14" step="0.01" min="0.02">
+          <label style="font-size:11px; color:var(--muted);">複数断面の縦配置</label>
+          <select id="dxfRowMode">
+            <option value="auto" selected>自動間隔（干渉防止・余白0.8m）</option>
+            <option value="fixed">固定ピッチ（5.0m間隔）</option>
+          </select>
         </div>
       </div>
       <label class="chk">
         <input type="checkbox" id="optCleanLabel" checked onchange="renderAll()">
         「天端」を非表示にし、先頭の「以下」を削除する
+      </label>
+      <label class="chk">
+        <input type="checkbox" id="optBoundaryLine" checked>
+        官民境界位置（X=0）に一点鎖線の基準補助線を出力する
       </label>
       <div style="font-size:12px; font-weight:700; margin-top:4px;">レイヤ・色分け・出力ON/OFF</div>
       <div id="layerSettings"></div>
@@ -329,12 +346,10 @@ const SJIS_MAP = new Map();
 (function initShiftJISMap() {
   try {
     const decoder = new TextDecoder('shift_jis');
-    // 1-byte half-width katakana (0xA1 - 0xDF)
     for (let b = 0xA1; b <= 0xDF; b++) {
       const ch = decoder.decode(new Uint8Array([b]));
       if (ch && ch !== '\uFFFD' && !SJIS_MAP.has(ch)) SJIS_MAP.set(ch, [b]);
     }
-    // 2-byte ranges
     const ranges = [[0x81, 0x9F], [0xE0, 0xEA]];
     for (const [start, end] of ranges) {
       for (let b1 = start; b1 <= end; b1++) {
@@ -353,21 +368,18 @@ const SJIS_MAP = new Map();
 })();
 
 function encodeStringBytes(str, encoding) {
-  if (encoding === 'utf8') {
-    return new TextEncoder().encode(str);
-  }
+  if (encoding === 'utf8') return new TextEncoder().encode(str);
   const out = [];
   for (let i = 0; i < str.length; i++) {
     const code = str.charCodeAt(i);
     if (code <= 0x7F) {
       out.push(code);
     } else {
-      const ch = str[i];
-      const mapped = SJIS_MAP.get(ch);
+      const mapped = SJIS_MAP.get(str[i]);
       if (mapped) {
         for (let k = 0; k < mapped.length; k++) out.push(mapped[k]);
       } else {
-        out.push(0x3F); // '?'
+        out.push(0x3F);
       }
     }
   }
@@ -375,7 +387,7 @@ function encodeStringBytes(str, encoding) {
 }
 
 // ==========================================
-// 2. アプリ状態＆デフォルトデータ（提示メモ例）
+// 2. アプリ状態＆デフォルトデータ
 // ==========================================
 const PRESET_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', '側溝(蓋無)', 'L型側溝',
@@ -418,19 +430,19 @@ let state = {
   ]
 };
 
-// 入力フォーム状態
+// 入力フォーム状態（デフォルト空欄で誤追加を防止）
 let formState = {
-  focus: 'dx', // 'dx' or 'dy'
-  dxStr: '0.72',
+  focus: 'dx',      // 'dx' or 'dy'
+  dxStr: '',
   dyStr: 'L',
-  editingIdx: null
+  editingIdx: null, // null以外は上書き編集
+  insertAfterIdx: null // null以外は指定インデックスの直後に挿入
 };
 
-// SVGパン・ズーム状態
 let viewTransform = { scale: 1, tx: 0, ty: 0, initialized: false };
 
 // ==========================================
-// 3. 構造物名称整形＆ジオメトリ計算エンジン
+// 3. 文字列幅推定＆ジオメトリ・干渉回避エンジン
 // ==========================================
 function formatLabelText(raw) {
   if (!raw) return '';
@@ -441,6 +453,14 @@ function formatLabelText(raw) {
     s = s.replace(/^以下/, '');
   }
   return s;
+}
+
+function estimateTextWidth(str, txtH) {
+  let units = 0;
+  for (let i = 0; i < str.length; i++) {
+    units += str.charCodeAt(i) <= 0x7F ? 0.58 : 1.05;
+  }
+  return units * txtH;
 }
 
 function getSignedDy(seg) {
@@ -457,12 +477,31 @@ function fmtDimVal(n) {
   return (Math.round(Math.abs(n) * 1000) / 1000).toFixed(2);
 }
 
-function computeSectionGeometry(section, flipped) {
-  const surfaceLines = [];   // {x1,y1,x2,y2}
-  const structureLines = []; // {x1,y1,x2,y2}
-  const dimH = [];           // {x1,y1,x2,y2,val,tier}
-  const dimV = [];           // {x1,y1,x2,y2,val,offsetX}
-  const labels = [];         // {x,y,text}
+function getDraftSegmentIfValid() {
+  if (formState.editingIdx !== null) return null;
+  if (formState.dxStr === '' && formState.dyStr === 'L') return null;
+  const dx = parseFloat(formState.dxStr || '0');
+  if (isNaN(dx) || dx < 0) return null;
+  let dyType = 'L', dyVal = 0;
+  const raw = (formState.dyStr || 'L').toUpperCase();
+  if (raw !== 'L' && raw !== '+' && raw !== '-') {
+    if (raw.startsWith('-')) { dyType = '-'; dyVal = Math.abs(parseFloat(raw.slice(1))) || 0; }
+    else { dyType = '+'; dyVal = Math.abs(parseFloat(raw.replace(/^\+/, ''))) || 0; }
+    if (dyVal === 0) dyType = 'L';
+  }
+  if (dx === 0 && dyVal === 0) return null;
+  const type = (document.getElementById('inputType')?.value || '').trim() || '構造物';
+  return { dx, dyType, dyVal, type, isDraft: true };
+}
+
+function computeSectionGeometry(section, flipped, includeDraft = false) {
+  const txtH = parseFloat(document.getElementById('dxfTextHeight')?.value) || 0.12;
+  const surfaceLines = [];
+  const structureLines = [];
+  const draftLines = [];
+  const dimH = [];
+  const dimV = [];
+  const labels = [];
 
   const sides = flipped
     ? [{ key: 'private', dirX: -1 }, { key: 'road', dirX: 1 }]
@@ -476,10 +515,18 @@ function computeSectionGeometry(section, flipped) {
     if (y > maxY) maxY = y;
   };
 
-  // 1st pass: trace coordinates & build structures
+  const draftSeg = includeDraft ? getDraftSegmentIfValid() : null;
+
   const sideRuns = [];
   for (const side of sides) {
-    const list = section[side.key] || [];
+    let list = [...(section[side.key] || [])];
+    if (draftSeg && side.key === state.activeSide) {
+      if (formState.insertAfterIdx !== null) {
+        list.splice(formState.insertAfterIdx + 1, 0, draftSeg);
+      } else {
+        list.push(draftSeg);
+      }
+    }
     let cx = 0, cy = 0;
     const pts = [];
     for (let i = 0; i < list.length; i++) {
@@ -501,7 +548,13 @@ function computeSectionGeometry(section, flipped) {
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i];
       const next = pts[i + 1];
+      const prev = pts[i - 1];
       const t = (p.seg.type || '').trim();
+
+      if (p.seg.isDraft) {
+        draftLines.push({ x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 });
+        continue;
+      }
 
       // 天端（地表面）ライン
       if (p.dx > 0 || Math.abs(p.dy) > 0) {
@@ -510,20 +563,16 @@ function computeSectionGeometry(section, flipped) {
 
       // 構造物断面作図
       if (!p.consumedByPrev) {
-        // パターンA: 立ち上がり(dx=0) + 次の天端区間(歩車道B / CB)
         if (p.dx === 0 && Math.abs(p.dy) > 0 && next && next.dx > 0 && next.seg.type.includes('天端')) {
           if (t.includes('歩車道')) {
-            const w = next.dx;
             const botY = Math.min(p.y0, p.y1) - 0.15;
             const topY = Math.max(p.y0, p.y1);
-            const xA = p.x0;
-            const xB = next.x1;
             structureLines.push(
-              { x1: xA, y1: p.y0, x2: xA, y2: botY },
-              { x1: xA, y1: botY, x2: xB, y2: botY },
-              { x1: xB, y1: botY, x2: xB, y2: topY }
+              { x1: p.x0, y1: p.y0, x2: p.x0, y2: botY },
+              { x1: p.x0, y1: botY, x2: next.x1, y2: botY },
+              { x1: next.x1, y1: botY, x2: next.x1, y2: topY }
             );
-            trackPt(xB, botY);
+            trackPt(next.x1, botY);
             next.consumedByPrev = true;
           } else if (t.includes('CB') || t.includes('ブロック')) {
             const bw = Math.min(0.15, next.dx);
@@ -540,7 +589,6 @@ function computeSectionGeometry(section, flipped) {
             }
           }
         } else if (p.dx === 0 && Math.abs(p.dy) > 0 && (t.includes('CB') || t.includes('ブロック') || t.includes('歩車道'))) {
-          // 単独の垂直ブロック
           const bw = 0.15;
           const xB = p.x0 + p.dirX * bw;
           const yLow = Math.min(p.y0, p.y1);
@@ -555,7 +603,6 @@ function computeSectionGeometry(section, flipped) {
           }
           trackPt(xB, yLow);
         } else if (p.dx > 0 && (t.includes('側溝') || t.includes('U字溝'))) {
-          // 側溝断面（蓋有・蓋無）
           const w = p.dx;
           const wall = Math.min(0.10, w * 0.22);
           const depth = Math.min(0.45, Math.max(0.25, w * 0.65));
@@ -566,14 +613,10 @@ function computeSectionGeometry(section, flipped) {
           const xIn1 = p.x1 - p.dirX * wall;
           const yBotIn = p.y0 - depth;
           const yBotOut = yBotIn - base;
-          // 外郭
           structureLines.push(
             { x1: p.x0, y1: p.y0, x2: p.x0, y2: yBotOut },
             { x1: p.x0, y1: yBotOut, x2: p.x1, y2: yBotOut },
-            { x1: p.x1, y1: yBotOut, x2: p.x1, y2: p.y1 }
-          );
-          // 内空
-          structureLines.push(
+            { x1: p.x1, y1: yBotOut, x2: p.x1, y2: p.y1 },
             { x1: xIn0, y1: p.y0 - lidH, x2: xIn0, y2: yBotIn },
             { x1: xIn0, y1: yBotIn, x2: xIn1, y2: yBotIn },
             { x1: xIn1, y1: yBotIn, x2: xIn1, y2: p.y1 - lidH }
@@ -595,11 +638,9 @@ function computeSectionGeometry(section, flipped) {
           );
           trackPt(p.x0, p.y0 - base);
         } else if (p.dx > 0 && Math.abs(p.dy) > 0 && (t.includes('間知') || t.includes('擁壁'))) {
-          // 間知ブロック・擁壁の控え厚＆目地
           const len = Math.hypot(p.x1 - p.x0, p.y1 - p.y0);
           const nx = -(p.y1 - p.y0) / len;
           const ny = (p.x1 - p.x0) / len;
-          // 下向き法線を選択
           const sign = ny < 0 ? 1 : -1;
           const thick = 0.35;
           const ox = nx * sign * thick;
@@ -652,10 +693,19 @@ function computeSectionGeometry(section, flipped) {
         });
       }
 
-      // 垂直寸法（高さ）
+      // 垂直寸法（高さ）のスマート配置（狭い区間を避けて広い側または外側に逃がす）
       if (Math.abs(p.dy) > 0.0001) {
         const refX = p.dx === 0 ? p.x0 : p.x1;
-        const offX = p.dirX * (p.dx === 0 ? 0.28 : 0.22);
+        let offDir = p.dirX;
+        if (p.dx === 0) {
+          // 立ち上がりの場合、後ろ側(next)が狭ければ前側(-dirX)の空間を使う
+          const nextW = next ? next.dx : 0;
+          const prevW = prev ? prev.dx : 0;
+          if (nextW > 0 && nextW < 0.35 && prevW >= 0.45) {
+            offDir = -p.dirX;
+          }
+        }
+        const offX = offDir * (p.dx === 0 ? 0.22 : 0.20);
         dimV.push({
           x1: refX,
           y1: Math.min(p.y0, p.y1),
@@ -669,47 +719,79 @@ function computeSectionGeometry(section, flipped) {
       // 下側構造物名称
       const lbl = formatLabelText(t);
       if (lbl) {
-        const lx = p.dx > 0 ? (p.x0 + p.x1) / 2 : (p.x0 + p.dirX * 0.08);
-        labels.push({ x: lx, y: 0, text: lbl, width: p.dx });
+        const lx = p.dx > 0 ? (p.x0 + p.x1) / 2 : (p.x0 + p.dirX * 0.10);
+        labels.push({
+          x: lx,
+          anchorX: (p.x0 + p.x1) / 2,
+          anchorY: Math.min(p.y0, p.y1),
+          y: 0,
+          text: lbl,
+          width: p.dx,
+          row: 0,
+          needsLeader: false
+        });
       }
     }
   }
 
-  // 水平寸法を左から右にソートして狭い区間の段違い(tier)を計算
+  // 1. 水平寸法のバウンディングボックス衝突判定＆多段(tier)配置
   dimH.sort((a, b) => a.x1 - b.x1);
+  const dimPlaced = []; // { left, right, tier }
   for (let i = 0; i < dimH.length; i++) {
-    if (i > 0 && dimH[i].val < 0.45 && dimH[i - 1].val < 0.45 && dimH[i - 1].tier === 0) {
-      dimH[i].tier = 1;
+    const d = dimH[i];
+    const wText = estimateTextWidth(fmtDimVal(d.val), txtH) + 0.14;
+    const mid = (d.x1 + d.x2) / 2;
+    const spanLeft = Math.min(d.x1, mid - wText / 2);
+    const spanRight = Math.max(d.x2, mid + wText / 2);
+
+    let tier = 0;
+    while (dimPlaced.some(p => p.tier === tier && !(spanRight <= p.left + 0.02 || spanLeft >= p.right - 0.02))) {
+      tier++;
     }
+    d.tier = tier;
+    dimPlaced.push({ left: spanLeft, right: spanRight, tier });
   }
-  const maxTier = dimH.reduce((m, d) => Math.max(m, d.tier), 0);
-  const dimBaseY = maxY + 0.45;
+  const maxDimTier = dimH.reduce((m, d) => Math.max(m, d.tier), 0);
+  const dimBaseY = maxY + 0.36;
+  const tierStep = txtH * 2.2;
   dimH.forEach(d => {
-    d.dimY = dimBaseY + d.tier * 0.32;
+    d.dimY = dimBaseY + d.tier * tierStep;
   });
 
-  // 下側ラベルのY座標配置（重なり防止の段調整）
+  // 2. 下側構造物名称のバウンディングボックス衝突判定＆最大3段自動配置
   labels.sort((a, b) => a.x - b.x);
-  const labelBaseY = minY - 0.35;
+  const lblPlaced = []; // { left, right, row }
+  const labelBaseY = minY - 0.28;
+  const rowStep = txtH * 1.85;
   for (let i = 0; i < labels.length; i++) {
+    const lb = labels[i];
+    const wText = estimateTextWidth(lb.text, txtH) + 0.10;
+    const left = lb.x - wText / 2;
+    const right = lb.x + wText / 2;
     let row = 0;
-    if (i > 0 && Math.abs(labels[i].x - labels[i - 1].x) < 0.55 && labels[i - 1].row === 0) {
-      row = 1;
+    while (lblPlaced.some(p => p.row === row && !(right <= p.left + 0.02 || left >= p.right - 0.02))) {
+      row++;
     }
-    labels[i].row = row;
-    labels[i].y = labelBaseY - row * 0.24;
+    lb.row = row;
+    lb.y = labelBaseY - row * rowStep;
+    lb.needsLeader = row >= 1;
+    lblPlaced.push({ left, right, row });
   }
+  const maxLblRow = labels.reduce((m, l) => Math.max(m, l.row), 0);
 
   const totalRoad = (section.road || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
   const totalPriv = (section.private || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
 
+  const topBound = dimBaseY + maxDimTier * tierStep + txtH * 2.2;
+  const botBound = labelBaseY - maxLblRow * rowStep - txtH * 1.4;
+
   return {
-    surfaceLines, structureLines, dimH, dimV, labels,
+    surfaceLines, structureLines, draftLines, dimH, dimV, labels, txtH,
     bounds: {
-      minX: minX - 0.8,
-      maxX: maxX + 0.8,
-      minY: labelBaseY - 0.45,
-      maxY: dimBaseY + maxTier * 0.32 + 0.45
+      minX: minX - 0.75,
+      maxX: maxX + 0.75,
+      minY: botBound,
+      maxY: topBound
     },
     totals: { road: totalRoad, priv: totalPriv, all: totalRoad + totalPriv }
   };
@@ -721,7 +803,7 @@ function computeSectionGeometry(section, flipped) {
 function renderPreview() {
   const svg = document.getElementById('previewSvg');
   const sec = state.sections[state.activeSectionIdx];
-  const geo = computeSectionGeometry(sec, state.flipped);
+  const geo = computeSectionGeometry(sec, state.flipped, true);
   const b = geo.bounds;
   const w = Math.max(2, b.maxX - b.minX);
   const h = Math.max(1.5, b.maxY - b.minY);
@@ -731,7 +813,7 @@ function renderPreview() {
   const sh = rect.height || 220;
 
   if (!viewTransform.initialized) {
-    const sc = Math.min((sw - 24) / w, (sh - 24) / h);
+    const sc = Math.min((sw - 20) / w, (sh - 20) / h);
     viewTransform.scale = sc;
     viewTransform.tx = sw / 2 - ((b.minX + b.maxX) / 2) * sc;
     viewTransform.ty = sh / 2 + ((b.minY + b.maxY) / 2) * sc;
@@ -744,7 +826,7 @@ function renderPreview() {
 
   let out = '';
 
-  // 官民境界ガイド線（プレビュー専用・DXFには出力しない）
+  // 官民境界ガイド線
   const bx = toX(0);
   out += `<line x1="${bx}" y1="0" x2="${bx}" y2="${sh}" stroke="#f43f5e" stroke-width="1" stroke-dasharray="6,3,1,3" opacity="0.75"/>`;
   out += `<circle cx="${bx}" cy="${toY(0)}" r="3.5" fill="#f43f5e"/>`;
@@ -753,8 +835,8 @@ function renderPreview() {
   // 左右方位ガイド
   const leftText = state.flipped ? '← 申請地側' : '← 道路側';
   const rightText = state.flipped ? '道路側 →' : '申請地側 →';
-  out += `<text x="8" y="${sh - 8}" fill="#94a3b8" font-size="11">${leftText}</text>`;
-  out += `<text x="${sw - 8}" y="${sh - 8}" text-anchor="end" fill="#94a3b8" font-size="11">${rightText}</text>`;
+  out += `<text x="8" y="${sh - 7}" fill="#94a3b8" font-size="11">${leftText}</text>`;
+  out += `<text x="${sw - 8}" y="${sh - 7}" text-anchor="end" fill="#94a3b8" font-size="11">${rightText}</text>`;
 
   // 構造物断面 (緑)
   for (const l of geo.structureLines) {
@@ -766,33 +848,43 @@ function renderPreview() {
     out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1)}" x2="${toX(l.x2)}" y2="${toY(l.y2)}" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>`;
   }
 
+  // 入力中仮プレビュー線 (シアン破線)
+  for (const l of geo.draftLines) {
+    out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1)}" x2="${toX(l.x2)}" y2="${toY(l.y2)}" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5,3"/>`;
+  }
+
   // 水平寸法線（上側・黄）
   for (const d of geo.dimH) {
     const x1 = toX(d.x1), x2 = toX(d.x2);
     const y1 = toY(d.y1), y2 = toY(d.y2);
     const dy = toY(d.dimY);
-    out += `<line x1="${x1}" y1="${y1 - 3}" x2="${x1}" y2="${dy - 3}" stroke="#facc15" stroke-width="0.8" opacity="0.8"/>`;
-    out += `<line x1="${x2}" y1="${y2 - 3}" x2="${x2}" y2="${dy - 3}" stroke="#facc15" stroke-width="0.8" opacity="0.8"/>`;
+    out += `<line x1="${x1}" y1="${y1 - 3}" x2="${x1}" y2="${dy - 3}" stroke="#facc15" stroke-width="0.8" opacity="0.7"/>`;
+    out += `<line x1="${x2}" y1="${y2 - 3}" x2="${x2}" y2="${dy - 3}" stroke="#facc15" stroke-width="0.8" opacity="0.7"/>`;
     out += `<line x1="${x1}" y1="${dy}" x2="${x2}" y2="${dy}" stroke="#facc15" stroke-width="1"/>`;
     out += `<text x="${(x1 + x2) / 2}" y="${dy - 3}" text-anchor="middle" fill="#fef08a" font-size="10" font-family="monospace">${fmtDimVal(d.val)}</text>`;
   }
 
-  // 垂直寸法線（高さ・シアン）
+  // 垂直寸法線（高さ・シアン・回転縦書き）
   for (const d of geo.dimV) {
     const x = toX(d.x1);
     const dx = toX(d.x1 + d.offsetX);
     const y1 = toY(d.y1), y2 = toY(d.y2);
-    out += `<line x1="${x}" y1="${y1}" x2="${dx}" y2="${y1}" stroke="#38bdf8" stroke-width="0.8" opacity="0.8"/>`;
-    out += `<line x1="${x}" y1="${y2}" x2="${dx}" y2="${y2}" stroke="#38bdf8" stroke-width="0.8" opacity="0.8"/>`;
+    const midY = (y1 + y2) / 2;
+    const sgn = d.offsetX >= 0 ? 1 : -1;
+    out += `<line x1="${x}" y1="${y1}" x2="${dx + sgn * 3}" y2="${y1}" stroke="#38bdf8" stroke-width="0.8" opacity="0.75"/>`;
+    out += `<line x1="${x}" y1="${y2}" x2="${dx + sgn * 3}" y2="${y2}" stroke="#38bdf8" stroke-width="0.8" opacity="0.75"/>`;
     out += `<line x1="${dx}" y1="${y1}" x2="${dx}" y2="${y2}" stroke="#38bdf8" stroke-width="1"/>`;
-    const tx = d.offsetX >= 0 ? dx + 3 : dx - 3;
-    const anchor = d.offsetX >= 0 ? 'start' : 'end';
-    out += `<text x="${tx}" y="${(y1 + y2) / 2 + 3}" text-anchor="${anchor}" fill="#7dd3fc" font-size="10" font-family="monospace">${fmtDimVal(d.val)}</text>`;
+    const tx = dx + sgn * 9;
+    out += `<text x="${tx}" y="${midY}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${tx} ${midY})" fill="#7dd3fc" font-size="10" font-family="monospace">${fmtDimVal(d.val)}</text>`;
   }
 
-  // 構造物名称（下側・赤橙）
+  // 構造物名称（下側・段違い対応）
   for (const lb of geo.labels) {
-    out += `<text x="${toX(lb.x)}" y="${toY(lb.y)}" text-anchor="middle" fill="#fda4af" font-size="11" font-weight="600">${escapeHtml(lb.text)}</text>`;
+    const lx = toX(lb.x), ly = toY(lb.y);
+    if (lb.needsLeader) {
+      out += `<line x1="${toX(lb.anchorX)}" y1="${toY(lb.anchorY) + 4}" x2="${lx}" y2="${ly - 9}" stroke="#fda4af" stroke-width="0.7" stroke-dasharray="2,2" opacity="0.8"/>`;
+    }
+    out += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#fda4af" font-size="11" font-weight="600">${escapeHtml(lb.text)}</text>`;
   }
 
   svg.innerHTML = out;
@@ -806,7 +898,6 @@ function resetView() {
   renderPreview();
 }
 
-// タッチ・マウスによるパン・ズーム操作
 (function setupCanvasGestures() {
   const wrap = document.getElementById('previewWrap');
   let dragging = false, lastX = 0, lastY = 0, lastDist = 0;
@@ -907,8 +998,10 @@ function renderItemList() {
     const dyDisp = seg.dyType === 'L' ? 'L' : `${seg.dyType}${fmtNum(seg.dyVal)}`;
     const outLbl = formatLabelText(seg.type);
     const outNote = outLbl ? `図面文字: 「${outLbl}」` : '図面文字: 非表示（天端）';
+    const isEdit = formState.editingIdx === i;
+    const isInsAfter = formState.insertAfterIdx === i;
     return `
-      <div class="seg-card ${formState.editingIdx === i ? 'editing' : ''}">
+      <div class="seg-card ${isEdit ? 'editing' : ''} ${isInsAfter ? 'insert-after' : ''}">
         <div class="seg-idx">${i + 1}</div>
         <div class="seg-main" onclick="startEditSegment(${i})">
           <div>
@@ -918,6 +1011,7 @@ function renderItemList() {
           <div class="seg-sub">${i === 0 ? '境界起点 → ' : ''}${outNote}</div>
         </div>
         <div class="seg-ops">
+          <button onclick="setInsertAfter(${i})" title="この直後に挿入">＋挿入</button>
           <button onclick="moveSeg(${i}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button>
           <button onclick="moveSeg(${i}, 1)" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
           <button class="danger" onclick="removeSeg(${i})">✕</button>
@@ -936,18 +1030,27 @@ function renderChips() {
 }
 
 function syncInputDisplay() {
-  document.getElementById('valDx').textContent = formState.dxStr || '0';
+  document.getElementById('valDx').textContent = formState.dxStr || '---';
   document.getElementById('valDy').textContent = formState.dyStr || 'L';
   document.getElementById('boxDx').classList.toggle('active', formState.focus === 'dx');
   document.getElementById('boxDy').classList.toggle('active', formState.focus === 'dy');
 
   const commitBtn = document.getElementById('commitBtn');
   const cancelBtn = document.getElementById('cancelEditBtn');
+  const modeLbl = document.getElementById('modeLabel');
+
   if (formState.editingIdx !== null) {
-    commitBtn.textContent = `✓ #${formState.editingIdx + 1} を更新`;
+    modeLbl.textContent = `編集中: #${formState.editingIdx + 1} を修正`;
+    commitBtn.textContent = `✓ #${formState.editingIdx + 1} 更新`;
+    commitBtn.style.gridColumn = 'span 2';
+    cancelBtn.style.display = 'block';
+  } else if (formState.insertAfterIdx !== null) {
+    modeLbl.textContent = `挿入モード: #${formState.insertAfterIdx + 1} の直後に挿入`;
+    commitBtn.textContent = `＋ #${formState.insertAfterIdx + 1}の後に挿入`;
     commitBtn.style.gridColumn = 'span 2';
     cancelBtn.style.display = 'block';
   } else {
+    modeLbl.textContent = '新規追加モード（境界側から外側へ追加）';
     commitBtn.textContent = '＋ 境界側から追加';
     commitBtn.style.gridColumn = 'span 4';
     cancelBtn.style.display = 'none';
@@ -1013,9 +1116,11 @@ function setFocusField(f) {
 function selectChip(st) {
   document.getElementById('inputType').value = st;
   renderChips();
+  renderPreview();
 }
 function onTypeInputChange() {
   renderChips();
+  renderPreview();
 }
 
 function pressKey(ch) {
@@ -1029,6 +1134,7 @@ function pressKey(ch) {
     formState.dyStr += ch;
   }
   syncInputDisplay();
+  renderPreview();
 }
 
 function pressSpecial(sp) {
@@ -1046,12 +1152,14 @@ function pressSpecial(sp) {
     }
   }
   syncInputDisplay();
+  renderPreview();
 }
 
 function pressQuickDx(val) {
   formState.dxStr = val;
   formState.focus = 'dy';
   syncInputDisplay();
+  renderPreview();
 }
 
 function pressBackspace() {
@@ -1062,17 +1170,25 @@ function pressBackspace() {
     else formState.dyStr = formState.dyStr.slice(0, -1);
   }
   syncInputDisplay();
+  renderPreview();
 }
 
 function clearCurrentInput() {
   formState.dxStr = '';
   formState.dyStr = 'L';
   formState.focus = 'dx';
+  document.getElementById('inputType').value = '';
+  renderChips();
   syncInputDisplay();
+  renderPreview();
 }
 
 function parseFormSegment() {
-  const dx = parseFloat(formState.dxStr || '0');
+  if (formState.dxStr === '') {
+    alert('水平距離を入力してください（垂直立ち上がりは「幅0」をタップ）');
+    return null;
+  }
+  const dx = parseFloat(formState.dxStr);
   if (isNaN(dx) || dx < 0) {
     alert('水平距離を正しく入力してください');
     return null;
@@ -1107,12 +1223,17 @@ function commitSegment() {
   if (formState.editingIdx !== null) {
     list[formState.editingIdx] = seg;
     formState.editingIdx = null;
+  } else if (formState.insertAfterIdx !== null) {
+    list.splice(formState.insertAfterIdx + 1, 0, seg);
+    formState.insertAfterIdx = null;
   } else {
     list.push(seg);
   }
+  // 誤連続登録防止のため入力欄をリセット
   formState.dxStr = '';
   formState.dyStr = 'L';
   formState.focus = 'dx';
+  document.getElementById('inputType').value = '';
   resetView();
   renderAll();
 }
@@ -1120,6 +1241,7 @@ function commitSegment() {
 function startEditSegment(idx) {
   const seg = state.sections[state.activeSectionIdx][state.activeSide][idx];
   formState.editingIdx = idx;
+  formState.insertAfterIdx = null;
   formState.dxStr = String(seg.dx);
   formState.dyStr = seg.dyType === 'L' ? 'L' : `${seg.dyType}${seg.dyVal}`;
   formState.focus = 'dx';
@@ -1127,11 +1249,22 @@ function startEditSegment(idx) {
   renderAll();
 }
 
-function cancelEdit() {
+function setInsertAfter(idx) {
+  formState.insertAfterIdx = (formState.insertAfterIdx === idx) ? null : idx;
   formState.editingIdx = null;
   formState.dxStr = '';
   formState.dyStr = 'L';
   formState.focus = 'dx';
+  renderAll();
+}
+
+function cancelEdit() {
+  formState.editingIdx = null;
+  formState.insertAfterIdx = null;
+  formState.dxStr = '';
+  formState.dyStr = 'L';
+  formState.focus = 'dx';
+  if (document.getElementById('inputType')) document.getElementById('inputType').value = '';
   renderAll();
 }
 
@@ -1242,7 +1375,7 @@ function importJSON(e) {
 }
 
 // ==========================================
-// 7. DXF出力（レイヤ・色分け・事前描画ブロック付DIMENSION・Shift-JIS）
+// 7. DXF出力（回転垂直寸法・引出線クリップ・干渉ゼロ配置）
 // ==========================================
 function openDxfModal() {
   const wrap = document.getElementById('layerSettings');
@@ -1258,9 +1391,10 @@ function openDxfModal() {
 }
 
 function buildDXFContent() {
-  const rowGap = parseFloat(document.getElementById('dxfRowGap').value) || 4.5;
-  const txtH = parseFloat(document.getElementById('dxfTextHeight').value) || 0.14;
-  const arrowSz = txtH * 0.75;
+  const rowMode = document.getElementById('dxfRowMode').value;
+  const txtH = parseFloat(document.getElementById('dxfTextHeight').value) || 0.12;
+  const outBoundary = document.getElementById('optBoundaryLine').checked;
+  const arrowSz = txtH * 0.72;
 
   const layerMap = {};
   state.layers.forEach(l => { layerMap[l.key] = l; });
@@ -1272,18 +1406,25 @@ function buildDXFContent() {
   add(0, 'SECTION');
   add(2, 'HEADER');
   add(9, '$ACADVER'); add(1, 'AC1009');
-  add(9, '$INSUNITS'); add(70, 6); // 6 = Meters
+  add(9, '$INSUNITS'); add(70, 6);
   add(9, '$DIMTXT'); add(40, txtH.toFixed(4));
   add(9, '$DIMASZ'); add(40, arrowSz.toFixed(4));
   add(9, '$DIMEXO'); add(40, (txtH * 0.3).toFixed(4));
-  add(9, '$DIMEXE'); add(40, (txtH * 0.5).toFixed(4));
-  add(9, '$DIMGAP'); add(40, (txtH * 0.3).toFixed(4));
+  add(9, '$DIMEXE'); add(40, (txtH * 0.4).toFixed(4));
+  add(9, '$DIMGAP'); add(40, (txtH * 0.25).toFixed(4));
   add(9, '$DIMDEC'); add(70, 2);
   add(0, 'ENDSEC');
 
-  // TABLES (LAYER & DIMSTYLE)
+  // TABLES (LTYPE, LAYER, DIMSTYLE)
   add(0, 'SECTION');
   add(2, 'TABLES');
+
+  add(0, 'TABLE'); add(2, 'LTYPE'); add(70, 2);
+  add(0, 'LTYPE'); add(2, 'CONTINUOUS'); add(70, 0); add(3, 'Solid line'); add(72, 65); add(73, 0); add(40, '0.0');
+  add(0, 'LTYPE'); add(2, 'CENTER'); add(70, 0); add(3, '____ _ ____'); add(72, 65); add(73, 4); add(40, '0.5');
+  add(49, '0.3'); add(49, '-0.075'); add(49, '0.05'); add(49, '-0.075');
+  add(0, 'ENDTAB');
+
   add(0, 'TABLE'); add(2, 'LAYER'); add(70, state.layers.length + 1);
   add(0, 'LAYER'); add(2, '0'); add(70, 0); add(62, 7); add(6, 'CONTINUOUS');
   for (const ly of state.layers) {
@@ -1301,88 +1442,95 @@ function buildDXFContent() {
   add(40, 1.0);
   add(41, arrowSz.toFixed(4));
   add(42, (txtH * 0.3).toFixed(4));
-  add(44, (txtH * 0.5).toFixed(4));
+  add(44, (txtH * 0.4).toFixed(4));
   add(140, txtH.toFixed(4));
   add(271, 2);
   add(0, 'ENDTAB');
   add(0, 'ENDSEC');
 
-  // Collect entities & dimension blocks
   const dimBlocks = [];
   const entityRecords = [];
   let dimCounter = 1;
 
-  const pushLine = (layerName, x1, y1, x2, y2) => {
-    entityRecords.push([
+  const pushLine = (layerName, x1, y1, x2, y2, ltype = null, color = null) => {
+    const rec = [
       [0, 'LINE'], [8, layerName],
       [10, x1.toFixed(4)], [20, y1.toFixed(4)], [30, '0.0'],
       [11, x2.toFixed(4)], [21, y2.toFixed(4)], [31, '0.0']
-    ]);
+    ];
+    if (ltype) rec.push([6, ltype]);
+    if (color) rec.push([62, color]);
+    entityRecords.push(rec);
   };
 
-  const pushText = (layerName, x, y, h, text, alignCenter = true) => {
+  const pushText = (layerName, x, y, h, text, alignCenter = true, rot = 0) => {
     const rec = [
       [0, 'TEXT'], [8, layerName],
       [10, x.toFixed(4)], [20, y.toFixed(4)], [30, '0.0'],
       [40, h.toFixed(4)], [1, text]
     ];
+    if (rot !== 0) rec.push([50, rot.toFixed(1)]);
     if (alignCenter) {
       rec.push([72, 1], [11, x.toFixed(4)], [21, y.toFixed(4)], [31, '0.0']);
     }
     entityRecords.push(rec);
   };
 
-  // Pre-rendered block + DIMENSION entity for maximum CAD compatibility
+  // 上側水平寸法（引出線は寸法線ちょうどで止め、上段文字を貫通させない）
   const pushHorizontalDim = (layerName, x1, y1, x2, y2, dimY, val) => {
     const bName = `*D${dimCounter++}`;
     const label = fmtDimVal(val);
     const midX = (x1 + x2) / 2;
+    const extOver = txtH * 0.35;
     const bEnts = [];
-    // Extension lines
-    bEnts.push([0,'LINE'],[8,'0'],[10,x1.toFixed(4)],[20,(y1+0.03).toFixed(4)],[11,x1.toFixed(4)],[21,(dimY+0.05).toFixed(4)]);
-    bEnts.push([0,'LINE'],[8,'0'],[10,x2.toFixed(4)],[20,(y2+0.03).toFixed(4)],[11,x2.toFixed(4)],[21,(dimY+0.05).toFixed(4)]);
+    // Extension lines (start 0.04m above surface, end just above dimY)
+    bEnts.push([0,'LINE'],[8,'0'],[10,x1.toFixed(4)],[20,(y1+0.04).toFixed(4)],[11,x1.toFixed(4)],[21,(dimY+extOver).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[10,x2.toFixed(4)],[20,(y2+0.04).toFixed(4)],[11,x2.toFixed(4)],[21,(dimY+extOver).toFixed(4)]);
     // Dimension line
     bEnts.push([0,'LINE'],[8,'0'],[10,x1.toFixed(4)],[20,dimY.toFixed(4)],[11,x2.toFixed(4)],[21,dimY.toFixed(4)]);
-    // Ticks / Arrows
-    const t = arrowSz * 0.5;
+    // Architectural ticks
+    const t = arrowSz * 0.45;
     bEnts.push([0,'LINE'],[8,'0'],[10,(x1-t).toFixed(4)],[20,(dimY-t).toFixed(4)],[11,(x1+t).toFixed(4)],[21,(dimY+t).toFixed(4)]);
     bEnts.push([0,'LINE'],[8,'0'],[10,(x2-t).toFixed(4)],[20,(dimY-t).toFixed(4)],[11,(x2+t).toFixed(4)],[21,(dimY+t).toFixed(4)]);
     // Text
-    bEnts.push([0,'TEXT'],[8,'0'],[10,midX.toFixed(4)],[20,(dimY+txtH*0.25).toFixed(4)],[40,txtH.toFixed(4)],[1,label],[72,1],[11,midX.toFixed(4)],[21,(dimY+txtH*0.25).toFixed(4)]);
+    const textY = dimY + txtH * 0.28;
+    bEnts.push([0,'TEXT'],[8,'0'],[10,midX.toFixed(4)],[20,textY.toFixed(4)],[40,txtH.toFixed(4)],[1,label],[72,1],[11,midX.toFixed(4)],[21,textY.toFixed(4)]);
 
     dimBlocks.push({ name: bName, ents: bEnts });
 
     entityRecords.push([
       [0, 'DIMENSION'], [8, layerName],
       [2, bName], [3, 'STANDARD'],
-      [70, 32], // Linear horizontal + unique block
+      [70, 32],
       [1, label],
       [10, x2.toFixed(4)], [20, dimY.toFixed(4)], [30, '0.0'],
-      [11, midX.toFixed(4)], [21, (dimY + txtH * 0.5).toFixed(4)], [31, '0.0'],
+      [11, midX.toFixed(4)], [21, textY.toFixed(4)], [31, '0.0'],
       [13, x1.toFixed(4)], [23, y1.toFixed(4)], [33, '0.0'],
       [14, x2.toFixed(4)], [24, y2.toFixed(4)], [34, '0.0'],
       [50, '0.0']
     ]);
   };
 
+  // 垂直高さ寸法（90度回転テキストで横はみ出しゼロ）
   const pushVerticalDim = (layerName, x, y1, y2, dimX, val) => {
     const bName = `*D${dimCounter++}`;
     const label = fmtDimVal(val);
     const midY = (y1 + y2) / 2;
     const sgn = dimX >= x ? 1 : -1;
+    const extOver = txtH * 0.35;
     const bEnts = [];
     // Extension lines
-    bEnts.push([0,'LINE'],[8,'0'],[10,(x+sgn*0.03).toFixed(4)],[20,y1.toFixed(4)],[11,(dimX+sgn*0.05).toFixed(4)],[21,y1.toFixed(4)]);
-    bEnts.push([0,'LINE'],[8,'0'],[10,(x+sgn*0.03).toFixed(4)],[20,y2.toFixed(4)],[11,(dimX+sgn*0.05).toFixed(4)],[21,y2.toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[10,(x+sgn*0.03).toFixed(4)],[20,y1.toFixed(4)],[11,(dimX+sgn*extOver).toFixed(4)],[21,y1.toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[10,(x+sgn*0.03).toFixed(4)],[20,y2.toFixed(4)],[11,(dimX+sgn*extOver).toFixed(4)],[21,y2.toFixed(4)]);
     // Dimension line
     bEnts.push([0,'LINE'],[8,'0'],[10,dimX.toFixed(4)],[20,y1.toFixed(4)],[11,dimX.toFixed(4)],[21,y2.toFixed(4)]);
     // Ticks
-    const t = arrowSz * 0.5;
+    const t = arrowSz * 0.45;
     bEnts.push([0,'LINE'],[8,'0'],[10,(dimX-t).toFixed(4)],[20,(y1-t).toFixed(4)],[11,(dimX+t).toFixed(4)],[21,(y1+t).toFixed(4)]);
     bEnts.push([0,'LINE'],[8,'0'],[10,(dimX-t).toFixed(4)],[20,(y2-t).toFixed(4)],[11,(dimX+t).toFixed(4)],[21,(y2+t).toFixed(4)]);
-    // Text
-    const tx = dimX + sgn * (txtH * 0.35);
-    bEnts.push([0,'TEXT'],[8,'0'],[10,tx.toFixed(4)],[20,(midY-txtH*0.4).toFixed(4)],[40,txtH.toFixed(4)],[1,label]);
+    // Rotated 90 deg text along vertical dimension line
+    const tx = dimX - txtH * 0.28;
+    bEnts.push([0,'TEXT'],[8,'0'],[10,tx.toFixed(4)],[20,midY.toFixed(4)],[40,txtH.toFixed(4)],[50,'90.0'],[1,label],[72,1],[11,tx.toFixed(4)],[21,midY.toFixed(4)]);
 
     dimBlocks.push({ name: bName, ents: bEnts });
 
@@ -1399,13 +1547,20 @@ function buildDXFContent() {
     ]);
   };
 
-  // Generate geometry for each section stacked vertically
+  // 各断面を縦方向に配置（autoモード時は実際のバウンディング高さから自動オフセット計算）
+  let cursorTopY = 0;
   state.sections.forEach((sec, idx) => {
-    const geo = computeSectionGeometry(sec, state.flipped);
-    const offsetY = -idx * rowGap;
+    const geo = computeSectionGeometry(sec, state.flipped, false);
+    const offsetY = (rowMode === 'fixed')
+      ? -idx * 5.0
+      : (idx === 0 ? 0 : cursorTopY - geo.bounds.maxY);
 
     if (layerMap.text.enabled) {
-      pushText(layerMap.text.name, geo.bounds.minX + 0.3, geo.bounds.maxY + offsetY - 0.15, txtH * 1.2, sec.name, false);
+      pushText(layerMap.text.name, geo.bounds.minX + 0.25, geo.bounds.maxY + offsetY - 0.12, txtH * 1.25, sec.name, false);
+    }
+
+    if (outBoundary && layerMap.structure.enabled) {
+      pushLine(layerMap.structure.name, 0, geo.bounds.minY + offsetY + 0.1, 0, geo.bounds.maxY + offsetY - 0.1, 'CENTER', 1);
     }
 
     if (layerMap.surface.enabled) {
@@ -1434,9 +1589,14 @@ function buildDXFContent() {
 
     if (layerMap.text.enabled) {
       for (const lb of geo.labels) {
+        if (lb.needsLeader) {
+          pushLine(layerMap.text.name, lb.anchorX, lb.anchorY + offsetY - 0.04, lb.x, lb.y + offsetY + txtH * 1.1);
+        }
         pushText(layerMap.text.name, lb.x, lb.y + offsetY, txtH, lb.text, true);
       }
     }
+
+    cursorTopY = geo.bounds.minY + offsetY - 0.8;
   });
 
   // BLOCKS SECTION
@@ -1484,7 +1644,6 @@ function downloadDXF() {
   a.click();
 }
 
-// 初期起動
 window.addEventListener('resize', () => {
   viewTransform.initialized = false;
   renderPreview();
