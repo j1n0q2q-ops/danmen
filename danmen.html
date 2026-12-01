@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.13</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.14</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -16,6 +16,7 @@
     --accent-dark: #0284c7;
     --road: #f59e0b;
     --priv: #10b981;
+    --sub-layer: #fb923c;
     --danger: #ef4444;
     --btn-bg: #273549;
   }
@@ -67,7 +68,7 @@
 
   /* Preview Canvas Area */
   .preview-wrap {
-    position: relative; height: 30dvh; min-height: 170px; background: #090d16;
+    position: relative; height: 29dvh; min-height: 165px; background: #090d16;
     border-bottom: 1px solid var(--border); overflow: hidden; flex-shrink: 0;
     touch-action: none;
   }
@@ -92,11 +93,31 @@
     border-bottom: 1px solid var(--border); flex-shrink: 0;
   }
   .side-tab {
-    padding: 6px; text-align: center; font-weight: 700; font-size: 12px;
+    padding: 5px; text-align: center; font-weight: 700; font-size: 12px;
     border-bottom: 3px solid transparent; color: var(--muted); cursor: pointer;
   }
   .side-tab.road.active { color: var(--road); border-bottom-color: var(--road); background: rgba(245,158,11,0.12); }
   .side-tab.priv.active { color: var(--priv); border-bottom-color: var(--priv); background: rgba(16,185,129,0.12); }
+
+  /* Dual Section Profile Bar */
+  .profile-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 8px; background: #131c2e; border-bottom: 1px solid var(--border);
+    gap: 6px; flex-shrink: 0;
+  }
+  .profile-pills {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: 1;
+  }
+  .prof-btn {
+    padding: 4px 6px; font-size: 11px; border-radius: 4px; text-align: center;
+    background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+  }
+  .prof-btn.active-main {
+    background: #1e3a5f; border-color: var(--accent); color: #fff;
+  }
+  .prof-btn.active-sub {
+    background: #431407; border-color: var(--sub-layer); color: #fed7aa;
+  }
 
   .item-list {
     flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; min-height: 52px;
@@ -106,6 +127,7 @@
     background: var(--panel); border: 1px solid var(--border); border-radius: 5px;
     padding: 6px 8px; gap: 6px;
   }
+  .seg-card.sub-card { border-left: 3px solid var(--sub-layer); }
   .seg-card.editing { border-color: var(--accent); background: #172554; box-shadow: 0 0 0 1px var(--accent); }
   .seg-card.insert-after { border-bottom: 3px solid #34d399; }
   .seg-idx {
@@ -151,7 +173,7 @@
     display: flex; gap: 4px; align-items: center; margin-bottom: 4px;
   }
   .type-box {
-    width: 104px; flex-shrink: 0;
+    width: 100px; flex-shrink: 0;
   }
   .type-box input {
     padding: 5px 6px; font-size: 12px; font-weight: 600;
@@ -252,7 +274,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">道路境界断面 <span class="badge">v1.13</span></div>
+    <div class="brand">道路境界断面 <span class="badge">v1.14</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()">保存</button>
@@ -277,11 +299,12 @@
 
   <div class="editor-area">
     <div class="side-tabs" id="sideTabs"></div>
+    <div class="profile-bar" id="profileBar"></div>
     <div class="item-list" id="itemList"></div>
 
     <!-- Collapsed Dock Bar -->
     <div class="dock-collapsed-bar" id="dockCollapsedBar">
-      <button class="open-btn" onclick="openInputDock()">＋ 新規区間を追加（テンキー展開）</button>
+      <button class="open-btn" id="openDockBtn" onclick="openInputDock()">＋ 新規区間を追加（テンキー展開）</button>
     </div>
 
     <!-- Expanded Input Dock -->
@@ -315,7 +338,7 @@
       <!-- Hypotenuse Input Row -->
       <div id="hypInputSection" style="display:none;">
         <div class="input-row">
-          <div class="type-box" style="width:94px;">
+          <div class="type-box" style="width:88px;">
             <input type="text" id="inputTypeHyp" value="" placeholder="構造物名" oninput="syncHypType(this.value)">
           </div>
           <div class="disp-box active" id="boxHypL" onclick="setFocusField('hypL')">
@@ -326,10 +349,10 @@
             <span class="disp-label" id="lblHypSub">高低差</span>
             <span class="disp-val" id="valHypSub">---</span>
           </div>
-          <button style="padding:5px 6px; font-size:10px;" onclick="toggleHypSubType()" title="既知の辺を高さと水平で切替">高⇔水</button>
+          <button style="padding:5px 6px; font-size:10px; background:#1e3a5f; border-color:#38bdf8;" onclick="cycleHypSubType()" title="既知条件を 高低差 ⇔ 水平 ⇔ 勾配(分) で切替">高⇔水⇔分</button>
         </div>
         <div class="hyp-preview-line" id="hypCalcPreview">
-          <span>斜辺長と高低差(または水平)を入力してください</span>
+          <span>斜辺長と高低差(または水平・勾配)を入力してください</span>
         </div>
       </div>
 
@@ -460,16 +483,15 @@ function encodeStringBytes(str, encoding) {
 }
 
 // ==========================================
-// 2. アプリ状態管理
+// 2. アプリ状態管理（二重断面 roadSub / privateSub 対応）
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v113';
+const STORAGE_KEY = 'road_boundary_section_state_v114';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
   'CB', '擁壁', '間知BL', '法面', '土', '張コン'
 ];
 
-// CAD標準ACIカラーパレット定義
 const ACI_PALETTE = [
   { aci: 7, css: '#f8fafc', name: '白/黒(7)' },
   { aci: 1, css: '#ef4444', name: '赤(1)' },
@@ -490,7 +512,8 @@ function migrateStructureName(name) {
 function createDefaultState() {
   return {
     activeSectionIdx: 0,
-    activeSide: 'road',
+    activeSide: 'road',       // 'road' | 'private'
+    activeProfile: 'main',    // 'main' (上層・主断面) | 'sub' (下層・二重断面)
     flipped: false,
     recentStructures: [...DEFAULT_STRUCTURES],
     options: {
@@ -512,6 +535,7 @@ function createDefaultState() {
           { dx: 0.12, dyType: 'L', dyVal: 0,    type: 'ブロック天端' },
           { dx: 0.80, dyType: 'L', dyVal: 0,    type: '以下土' }
         ],
+        roadSub: [],
         private: [
           { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝' },
           { dx: 0,    dyType: '-', dyVal: 0.35, type: 'U字溝' },
@@ -522,11 +546,12 @@ function createDefaultState() {
           { dx: 0.25, dyType: 'L', dyVal: 0,    type: '擁壁天端' },
           { dx: 0,    dyType: '+', dyVal: 0.20, type: 'フェンス基礎' },
           { dx: 1.50, dyType: 'L', dyVal: 0,    type: '張コン' }
-        ]
+        ],
+        privateSub: []
       }
     ],
     layers: [
-      { key: 'surface', enabled: true, name: 'DANMEN_LINE', label: '断面折れ線', color: 7 },
+      { key: 'surface', enabled: true, name: 'DANMEN_LINE', label: '断面折れ線(二重含)', color: 7 },
       { key: 'dimH',    enabled: true, name: 'SUNPOU_H',    label: '水平寸法(上)', color: 2 },
       { key: 'dimV',    enabled: true, name: 'SUNPOU_V',    label: '垂直寸法(高)', color: 4 },
       { key: 'text',    enabled: true, name: 'MOJI_NAME',   label: '構造物名・破線', color: 1 }
@@ -536,7 +561,7 @@ function createDefaultState() {
 
 let state = (function loadSavedState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('road_boundary_section_state_v22');
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('road_boundary_section_state_v113');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
@@ -546,8 +571,13 @@ let state = (function loadSavedState() {
         const rec = Array.isArray(parsed.recentStructures) ? parsed.recentStructures.map(migrateStructureName) : [...DEFAULT_STRUCTURES];
         merged.recentStructures = Array.from(new Set([...rec, ...DEFAULT_STRUCTURES]));
         merged.sections.forEach(sec => {
-          (sec.road || []).forEach(s => { s.type = migrateStructureName(s.type); });
-          (sec.private || []).forEach(s => { s.type = migrateStructureName(s.type); });
+          sec.road = sec.road || [];
+          sec.roadSub = sec.roadSub || [];
+          sec.private = sec.private || [];
+          sec.privateSub = sec.privateSub || [];
+          [...sec.road, ...sec.roadSub, ...sec.private, ...sec.privateSub].forEach(s => {
+            s.type = migrateStructureName(s.type);
+          });
         });
         merged.layers = (merged.layers || def.layers).filter(l => l.key !== 'structure');
         merged.activeSectionIdx = Math.min(merged.activeSectionIdx || 0, merged.sections.length - 1);
@@ -557,6 +587,11 @@ let state = (function loadSavedState() {
   } catch (e) {}
   return createDefaultState();
 })();
+
+function getActiveListKey(side = state.activeSide, profile = state.activeProfile) {
+  if (side === 'road') return profile === 'sub' ? 'roadSub' : 'road';
+  return profile === 'sub' ? 'privateSub' : 'private';
+}
 
 function saveStateToLocal() {
   try {
@@ -590,7 +625,7 @@ let formState = {
   dxStr: '',
   dyStr: 'L',
   hypLStr: '',
-  hypSubType: 'dy',
+  hypSubType: 'dy',   // 'dy' (高低差) | 'dx' (水平) | 'bu' (勾配〇分)
   hypSubStr: '',
   editingIdx: null,
   insertAfterIdx: null
@@ -599,7 +634,7 @@ let formState = {
 let viewTransform = { scale: 1, tx: 0, ty: 0, initialized: false };
 
 // ==========================================
-// 3. 斜辺計算＆ジオメトリ配置エンジン
+// 3. 斜辺計算（高低差 / 水平 / 勾配〇分）＆二重断面ジオメトリエンジン
 // ==========================================
 function round2Floor(val) {
   return Math.floor(Math.abs(val) * 100 + 1e-9) / 100;
@@ -611,7 +646,9 @@ function computeHypotenuseResult() {
 
   const rawSub = (formState.hypSubStr || '').trim().toUpperCase();
   if (rawSub === '' || rawSub === '+' || rawSub === '-') {
-    return { valid: false, msg: formState.hypSubType === 'dy' ? '高低差(±)を入力してください' : '水平距離を入力してください' };
+    if (formState.hypSubType === 'dy') return { valid: false, msg: '高低差(±)を入力してください' };
+    if (formState.hypSubType === 'dx') return { valid: false, msg: '水平距離を入力してください' };
+    return { valid: false, msg: '勾配(〇分)を入力してください（例: 3 ＝ 3分上り, -5 ＝ 5分下り）' };
   }
 
   if (formState.hypSubType === 'dy') {
@@ -635,7 +672,7 @@ function computeHypotenuseResult() {
       hypNote: `斜辺${fmtNum(L)}/高${dyType === 'L' ? 'L' : dyType + fmtNum(dyVal)}`,
       msg: `自動算出 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}`
     };
-  } else {
+  } else if (formState.hypSubType === 'dx') {
     let sign = '+';
     let numPart = rawSub;
     if (rawSub.startsWith('-')) { sign = '-'; numPart = rawSub.slice(1); }
@@ -653,10 +690,34 @@ function computeHypotenuseResult() {
       hypNote: `斜辺${fmtNum(L)}/水${fmtNum(dx)}`,
       msg: `自動算出 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}`
     };
+  } else {
+    // 勾配（〇分）：水平 (bu / 10) : 垂直 1
+    let sign = '+';
+    let numPart = rawSub;
+    if (rawSub === 'L') {
+      return { valid: false, msg: '勾配(〇分)には 0 や 3 などの分数を入力してください' };
+    }
+    if (rawSub.startsWith('-')) { sign = '-'; numPart = rawSub.slice(1); }
+    else if (rawSub.startsWith('+')) { sign = '+'; numPart = rawSub.slice(1); }
+    const bu = Math.abs(parseFloat(numPart));
+    if (isNaN(bu)) return { valid: false, msg: '勾配(〇分)の数値が不正です' };
+    const ratio = bu / 10.0;
+    const rawDy = L / Math.sqrt(1 + ratio * ratio);
+    const rawDx = rawDy * ratio;
+    const dx = round2Floor(rawDx);
+    const dyVal = round2Floor(rawDy);
+    const dyType = dyVal === 0 ? 'L' : sign;
+    return {
+      valid: true,
+      dx,
+      dyType,
+      dyVal,
+      hypNote: `斜辺${fmtNum(L)}/${sign === '-' ? '-' : ''}${fmtNum(bu)}分`,
+      msg: `${fmtNum(bu)}分勾配 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}`
+    };
   }
 }
 
-// 図面上の標準ラベル整形（「天端」は非表示・先頭の「以下」は削除）
 function formatLabelText(raw) {
   if (!raw) return '';
   let s = raw.trim();
@@ -716,6 +777,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
   const minVertDim = state.options?.minVertDim ?? 0.05;
 
   const surfaceLines = [];
+  const subSurfaceLines = [];
   const draftLines = [];
   const dimH = [];
   const dimV = [];
@@ -738,32 +800,36 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
 
   const sideRuns = [];
   for (const side of sides) {
-    let list = [...(section[side.key] || [])];
-    if (draftSeg && side.key === state.activeSide) {
-      if (formState.insertAfterIdx !== null) {
-        list.splice(formState.insertAfterIdx + 1, 0, draftSeg);
-      } else {
-        list.push(draftSeg);
+    for (const prof of ['main', 'sub']) {
+      const listKey = getActiveListKey(side.key, prof);
+      let list = [...(section[listKey] || [])];
+      if (draftSeg && side.key === state.activeSide && prof === state.activeProfile) {
+        if (formState.insertAfterIdx !== null) {
+          list.splice(formState.insertAfterIdx + 1, 0, draftSeg);
+        } else {
+          list.push(draftSeg);
+        }
       }
+      let cx = 0, cy = 0;
+      const pts = [];
+      for (let i = 0; i < list.length; i++) {
+        const seg = list[i];
+        const dx = Math.max(0, Number(seg.dx) || 0);
+        const dy = getSignedDy(seg);
+        const nx = cx + side.dirX * dx;
+        const ny = cy + dy;
+        pts.push({ seg, i, x0: cx, y0: cy, x1: nx, y1: ny, dx, dy, dirX: side.dirX, prof });
+        trackPt(nx, ny);
+        cx = nx;
+        cy = ny;
+      }
+      sideRuns.push({ side, prof, pts });
     }
-    let cx = 0, cy = 0;
-    const pts = [];
-    for (let i = 0; i < list.length; i++) {
-      const seg = list[i];
-      const dx = Math.max(0, Number(seg.dx) || 0);
-      const dy = getSignedDy(seg);
-      const nx = cx + side.dirX * dx;
-      const ny = cy + dy;
-      pts.push({ seg, i, x0: cx, y0: cy, x1: nx, y1: ny, dx, dy, dirX: side.dirX });
-      trackPt(nx, ny);
-      cx = nx;
-      cy = ny;
-    }
-    sideRuns.push({ side, pts });
   }
 
   for (const run of sideRuns) {
     const pts = run.pts;
+    const isSub = run.prof === 'sub';
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i];
       const next = pts[i + 1];
@@ -776,7 +842,11 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
       }
 
       if (p.dx > 0 || Math.abs(p.dy) > 0) {
-        surfaceLines.push({ x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 });
+        if (isSub) {
+          subSurfaceLines.push({ x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 });
+        } else {
+          surfaceLines.push({ x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 });
+        }
       }
 
       if (p.dx > 0) {
@@ -944,7 +1014,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
   const botBound = labelBaseY - maxLblRow * rowStep - txtH * 1.5;
 
   return {
-    surfaceLines, draftLines, dimH, dimV, labels, structDividers: mergedDividers, txtH,
+    surfaceLines, subSurfaceLines, draftLines, dimH, dimV, labels, structDividers: mergedDividers, txtH,
     bounds: {
       minX: minX - 0.75,
       maxX: maxX + 0.75,
@@ -986,7 +1056,7 @@ function renderPreview() {
       allMinY = botY;
 
       items.push({ sec, idx, geo, offsetY, topY, botY });
-      cursorTopY = botY - 0.75;
+      cursorTopY = botY - 1.15;
     });
 
     return { items, minX: allMinX, maxX: allMaxX, minY: allMinY, maxY: allMaxY };
@@ -1042,8 +1112,14 @@ function renderPreview() {
 
     out += `<circle cx="${bx}" cy="${toY(offsetY)}" r="${isActive ? '3.5' : '2.5'}" fill="#f43f5e" opacity="${isActive ? '1' : '0.6'}"/>`;
 
+    // 上層（主断面）実線
     for (const l of geo.surfaceLines) {
       out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#ffffff" stroke-width="${isActive ? '2.4' : '1.8'}" stroke-linecap="round" opacity="${isActive ? '1' : '0.78'}"/>`;
+    }
+
+    // 下層（二重断面）破線
+    for (const l of geo.subSurfaceLines) {
+      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#fb923c" stroke-width="${isActive ? '2.0' : '1.5'}" stroke-dasharray="5,3" stroke-linecap="round" opacity="${isActive ? '0.95' : '0.72'}"/>`;
     }
 
     for (const l of geo.draftLines) {
@@ -1089,8 +1165,10 @@ function renderPreview() {
   const activeSec = state.sections[state.activeSectionIdx];
   const activeGeo = comp.items[state.activeSectionIdx]?.geo;
   if (activeSec && activeGeo) {
+    const subCnt = (activeSec.roadSub?.length || 0) + (activeSec.privateSub?.length || 0);
+    const dualTag = subCnt > 0 ? '[二重]' : '';
     document.getElementById('hudInfo').innerHTML =
-      `<b>${escapeHtml(activeSec.name)}</b>(${state.sections.length}断面)｜道:${fmtDimVal(activeGeo.totals.road)} 申:${fmtDimVal(activeGeo.totals.priv)} 計:${fmtDimVal(activeGeo.totals.all)}m`;
+      `<b>${escapeHtml(activeSec.name)}</b>${dualTag}(${state.sections.length}断面)｜道:${fmtDimVal(activeGeo.totals.road)} 申:${fmtDimVal(activeGeo.totals.priv)} 計:${fmtDimVal(activeGeo.totals.all)}m`;
   }
 }
 
@@ -1185,8 +1263,10 @@ function setInputMode(mode) {
   renderPreview();
 }
 
-function toggleHypSubType() {
-  formState.hypSubType = formState.hypSubType === 'dy' ? 'dx' : 'dy';
+function cycleHypSubType() {
+  const order = ['dy', 'dx', 'bu'];
+  const idx = order.indexOf(formState.hypSubType);
+  formState.hypSubType = order[(idx + 1) % order.length];
   formState.hypSubStr = '';
   formState.focus = 'hypSub';
   formState.overwritePending = true;
@@ -1211,7 +1291,8 @@ function renderSectionBar() {
   const bar = document.getElementById('sectionBar');
   let html = '';
   state.sections.forEach((s, idx) => {
-    html += `<button class="sec-tab ${idx === state.activeSectionIdx ? 'active' : ''}" onclick="selectSection(${idx})">${escapeHtml(s.name)}</button>`;
+    const hasSub = (s.roadSub?.length || 0) + (s.privateSub?.length || 0) > 0;
+    html += `<button class="sec-tab ${idx === state.activeSectionIdx ? 'active' : ''}" onclick="selectSection(${idx})">${escapeHtml(s.name)}${hasSub ? '₂' : ''}</button>`;
   });
   html += `<button class="sec-tab" onclick="addSection()">＋断面</button>`;
   html += `<div class="sec-tools">
@@ -1227,23 +1308,47 @@ function renderSideTabs() {
   const tabs = document.getElementById('sideTabs');
   const roadPos = state.flipped ? '右' : '左';
   const privPos = state.flipped ? '左' : '右';
+  const roadCnt = (sec.road?.length || 0) + (sec.roadSub?.length ? `+${sec.roadSub.length}` : '');
+  const privCnt = (sec.private?.length || 0) + (sec.privateSub?.length ? `+${sec.privateSub.length}` : '');
   tabs.innerHTML = `
     <div class="side-tab road ${state.activeSide === 'road' ? 'active' : ''}" onclick="selectSide('road')">
-      道路側（${roadPos}・${sec.road.length}）
+      道路側（${roadPos}・${roadCnt}）
     </div>
     <div class="side-tab priv ${state.activeSide === 'private' ? 'active' : ''}" onclick="selectSide('private')">
-      申請地側（${privPos}・${sec.private.length}）
+      申請地側（${privPos}・${privCnt}）
+    </div>
+  `;
+}
+
+function renderProfileBar() {
+  const sec = state.sections[state.activeSectionIdx];
+  const mainKey = getActiveListKey(state.activeSide, 'main');
+  const subKey = getActiveListKey(state.activeSide, 'sub');
+  const mainCnt = (sec[mainKey] || []).length;
+  const subCnt = (sec[subKey] || []).length;
+  const bar = document.getElementById('profileBar');
+  bar.innerHTML = `
+    <span style="font-size:10px; color:var(--muted); white-space:nowrap;">断面線:</span>
+    <div class="profile-pills">
+      <button class="prof-btn ${state.activeProfile === 'main' ? 'active-main' : ''}" onclick="selectProfile('main')">
+        上層（主断面・${mainCnt}）
+      </button>
+      <button class="prof-btn ${state.activeProfile === 'sub' ? 'active-sub' : ''}" onclick="selectProfile('sub')">
+        下層（二重断面・${subCnt}）
+      </button>
     </div>
   `;
 }
 
 function renderItemList() {
   const sec = state.sections[state.activeSectionIdx];
-  const list = sec[state.activeSide];
+  const listKey = getActiveListKey();
+  const list = sec[listKey] || [];
+  const isSub = state.activeProfile === 'sub';
   const container = document.getElementById('itemList');
   if (list.length === 0) {
     container.innerHTML = `<div style="text-align:center; color:var(--muted); padding:18px; font-size:12px;">
-      区間がありません。「＋ 新規区間を追加」から境界(0,0)側より順に追加してください。
+      ${isSub ? '下層（二重断面）の区間がありません。基礎・管底・地山線などが必要な場合に追加してください。' : '区間がありません。「＋ 新規区間を追加」から境界(0,0)側より順に追加してください。'}
     </div>`;
     return;
   }
@@ -1255,7 +1360,7 @@ function renderItemList() {
     const isEdit = formState.editingIdx === i;
     const isInsAfter = formState.insertAfterIdx === i;
     return `
-      <div class="seg-card ${isEdit ? 'editing' : ''} ${isInsAfter ? 'insert-after' : ''}">
+      <div class="seg-card ${isSub ? 'sub-card' : ''} ${isEdit ? 'editing' : ''} ${isInsAfter ? 'insert-after' : ''}">
         <div class="seg-idx">${i + 1}</div>
         <div class="seg-main" onclick="startEditSegment(${i})">
           <div>
@@ -1290,6 +1395,13 @@ function syncInputDisplay() {
   collapsedBar.style.display = formState.dockOpen ? 'none' : 'flex';
   inputDock.style.display = formState.dockOpen ? 'block' : 'none';
 
+  const openDockBtn = document.getElementById('openDockBtn');
+  if (openDockBtn) {
+    openDockBtn.textContent = state.activeProfile === 'sub'
+      ? '＋ 下層（二重断面）に区間を追加'
+      : '＋ 新規区間を追加（テンキー展開）';
+  }
+
   const isHyp = formState.calcMode === 'hyp';
   document.getElementById('btnModeNormal').classList.toggle('active', !isHyp);
   document.getElementById('btnModeHyp').classList.toggle('active', isHyp);
@@ -1306,7 +1418,8 @@ function syncInputDisplay() {
   boxDy.classList.toggle('overwrite', formState.focus === 'dy' && formState.overwritePending && formState.dyStr !== '' && formState.dyStr !== 'L');
 
   document.getElementById('valHypL').textContent = formState.hypLStr || '---';
-  document.getElementById('lblHypSub').textContent = formState.hypSubType === 'dy' ? '高低差' : '水平(m)';
+  const subLabels = { dy: '高低差', dx: '水平(m)', bu: '勾配(分)' };
+  document.getElementById('lblHypSub').textContent = subLabels[formState.hypSubType] || '高低差';
   document.getElementById('valHypSub').textContent = formState.hypSubStr || '---';
   const boxHypL = document.getElementById('boxHypL');
   const boxHypSub = document.getElementById('boxHypSub');
@@ -1325,19 +1438,20 @@ function syncInputDisplay() {
   const commitBtn = document.getElementById('commitBtn');
   const clearOrCancelBtn = document.getElementById('clearOrCancelBtn');
   const modeLbl = document.getElementById('modeLabel');
+  const profPrefix = state.activeProfile === 'sub' ? '[二重] ' : '';
 
   if (formState.editingIdx !== null) {
-    modeLbl.textContent = `編集中: #${formState.editingIdx + 1} を修正`;
+    modeLbl.textContent = `${profPrefix}編集中: #${formState.editingIdx + 1} を修正`;
     commitBtn.textContent = '✓ 更新';
     clearOrCancelBtn.textContent = '取消';
     clearOrCancelBtn.className = 'op-cancel';
   } else if (formState.insertAfterIdx !== null) {
-    modeLbl.textContent = `挿入: #${formState.insertAfterIdx + 1} の直後`;
+    modeLbl.textContent = `${profPrefix}挿入: #${formState.insertAfterIdx + 1} の直後`;
     commitBtn.textContent = '＋ 挿入';
     clearOrCancelBtn.textContent = '取消';
     clearOrCancelBtn.className = 'op-cancel';
   } else {
-    modeLbl.textContent = '新規追加（境界側から外側へ）';
+    modeLbl.textContent = `${profPrefix}新規追加（境界側から外側へ）`;
     commitBtn.textContent = '追加';
     clearOrCancelBtn.textContent = 'クリア';
     clearOrCancelBtn.className = 'op-clear';
@@ -1356,6 +1470,7 @@ function renderAll() {
   saveStateToLocal();
   renderSectionBar();
   renderSideTabs();
+  renderProfileBar();
   renderItemList();
   renderChips();
   syncInputDisplay();
@@ -1368,10 +1483,11 @@ function resetNewProject() {
   state = {
     activeSectionIdx: 0,
     activeSide: 'road',
+    activeProfile: 'main',
     flipped: false,
     recentStructures: state.recentStructures,
     options: state.options,
-    sections: [{ name: '測点1', road: [], private: [] }],
+    sections: [{ name: '測点1', road: [], roadSub: [], private: [], privateSub: [] }],
     layers: state.layers
   };
   cancelEdit();
@@ -1387,7 +1503,7 @@ function selectSection(idx) {
 }
 function addSection() {
   const n = state.sections.length + 1;
-  state.sections.push({ name: `測点${n}`, road: [], private: [] });
+  state.sections.push({ name: `測点${n}`, road: [], roadSub: [], private: [], privateSub: [] });
   state.activeSectionIdx = state.sections.length - 1;
   cancelEdit();
   resetView();
@@ -1423,6 +1539,11 @@ function deleteSection() {
 }
 function selectSide(side) {
   state.activeSide = side;
+  cancelEdit();
+  renderAll();
+}
+function selectProfile(prof) {
+  state.activeProfile = prof;
   cancelEdit();
   renderAll();
 }
@@ -1511,7 +1632,7 @@ function pressKey(ch) {
       }
       formState.overwritePending = false;
     } else {
-      if (formState.hypSubStr === 'L') formState.hypSubStr = '+';
+      if (formState.hypSubStr === 'L') formState.hypSubStr = formState.hypSubType === 'dy' ? '+' : '';
       if (ch === '.' && formState.hypSubStr.includes('.')) return;
       if ((formState.hypSubStr === '0' || formState.hypSubStr === '+0' || formState.hypSubStr === '-0') && ch === '0') {
         formState.hypSubStr += '.';
@@ -1654,7 +1775,8 @@ function commitSegment() {
   if (!seg) return;
   promoteRecentStructure(seg.type);
 
-  const list = state.sections[state.activeSectionIdx][state.activeSide];
+  const listKey = getActiveListKey();
+  const list = state.sections[state.activeSectionIdx][listKey];
   if (formState.editingIdx !== null) {
     list[formState.editingIdx] = seg;
     formState.editingIdx = null;
@@ -1679,7 +1801,8 @@ function commitSegment() {
 }
 
 function startEditSegment(idx) {
-  const seg = state.sections[state.activeSectionIdx][state.activeSide][idx];
+  const listKey = getActiveListKey();
+  const seg = state.sections[state.activeSectionIdx][listKey][idx];
   formState.dockOpen = true;
   formState.calcMode = 'normal';
   formState.editingIdx = idx;
@@ -1721,7 +1844,8 @@ function cancelEdit() {
 }
 
 function moveSeg(idx, delta) {
-  const list = state.sections[state.activeSectionIdx][state.activeSide];
+  const listKey = getActiveListKey();
+  const list = state.sections[state.activeSectionIdx][listKey];
   const target = idx + delta;
   if (target < 0 || target >= list.length) return;
   [list[idx], list[target]] = [list[target], list[idx]];
@@ -1731,7 +1855,8 @@ function moveSeg(idx, delta) {
 }
 
 function removeSeg(idx) {
-  const list = state.sections[state.activeSectionIdx][state.activeSide];
+  const listKey = getActiveListKey();
+  const list = state.sections[state.activeSectionIdx][listKey];
   list.splice(idx, 1);
   cancelEdit();
   resetView();
@@ -1764,6 +1889,12 @@ function importJSON(e) {
         const def = createDefaultState();
         state = Object.assign(def, parsed);
         state.options = Object.assign(def.options, parsed.options || {});
+        state.sections.forEach(sec => {
+          sec.road = sec.road || [];
+          sec.roadSub = sec.roadSub || [];
+          sec.private = sec.private || [];
+          sec.privateSub = sec.privateSub || [];
+        });
         state.layers = state.layers.filter(l => l.key !== 'structure');
         state.activeSectionIdx = 0;
         applyOptionsToUI();
@@ -1779,7 +1910,7 @@ function importJSON(e) {
 }
 
 // ==========================================
-// 7. DXF出力（メートル単位固定・カラーチップ選択式）
+// 7. DXF出力（メートル単位固定・二重断面破線出力・カラーチップ対応）
 // ==========================================
 function sanitizeLayerName(name, fallback) {
   const cleaned = String(name || '').replace(/[<>\\\/":;?*|,=\s]/g, '_').replace(/^_+|_+$/g, '');
@@ -2026,6 +2157,10 @@ function buildDXFContent() {
       for (const l of geo.surfaceLines) {
         pushLine(layerMap.surface.safeName, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY);
       }
+      // 下層（二重断面）は破線・緑(ACI 3)で出力
+      for (const l of geo.subSurfaceLines) {
+        pushLine(layerMap.surface.safeName, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY, 'DASHED', 3);
+      }
     }
 
     if (layerMap.dimH.enabled) {
@@ -2049,7 +2184,7 @@ function buildDXFContent() {
       }
     }
 
-    cursorTopY = geo.bounds.minY + offsetY - 0.8;
+    cursorTopY = geo.bounds.minY + offsetY - 1.15;
   });
 
   if (outBoundary && layerMap.surface.enabled && state.sections.length > 0) {
