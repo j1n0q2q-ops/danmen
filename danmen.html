@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.17</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.18</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -16,7 +16,7 @@
     --accent-dark: #0284c7;
     --road: #f59e0b;
     --priv: #10b981;
-    --dual: #fb923c;
+    --dual: #38bdf8;
     --danger: #ef4444;
     --btn-bg: #273549;
   }
@@ -50,8 +50,6 @@
   button.success { background: #059669; border-color: #34d399; color: #fff; }
   button.warn { background: #b45309; border-color: #f59e0b; color: #fff; }
   button.danger { background: #991b1b; border-color: #f87171; color: #fff; }
-  button.dual-btn { background: #431407; border-color: var(--dual); color: #fed7aa; }
-  button.dual-btn.active { background: #c2410c; border-color: #ffedd5; color: #fff; }
 
   /* Section Tabs */
   .section-bar {
@@ -62,15 +60,19 @@
   .sec-tab {
     padding: 4px 8px; border-radius: 4px; font-size: 11px; white-space: nowrap;
     background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+    display: inline-flex; align-items: center; gap: 4px;
   }
   .sec-tab.active {
     background: var(--accent-dark); border-color: var(--accent); color: #fff;
+  }
+  .sec-dot {
+    width: 5px; height: 5px; border-radius: 50%; background: #fb923c; display: inline-block;
   }
   .sec-tools { margin-left: auto; display: flex; gap: 3px; flex-shrink: 0; }
 
   /* Preview Canvas Area */
   .preview-wrap {
-    position: relative; height: 30dvh; min-height: 170px; background: #090d16;
+    position: relative; height: 31dvh; min-height: 175px; background: #090d16;
     border-bottom: 1px solid var(--border); overflow: hidden; flex-shrink: 0;
     touch-action: none;
   }
@@ -102,7 +104,7 @@
   .side-tab.priv.active { color: var(--priv); border-bottom-color: var(--priv); background: rgba(16,185,129,0.12); }
 
   .item-list {
-    flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; min-height: 52px;
+    flex: 1; overflow-y: auto; padding: 6px 8px 14px; display: flex; flex-direction: column; gap: 5px; min-height: 52px;
   }
   .seg-card {
     display: flex; align-items: center; justify-content: space-between;
@@ -111,32 +113,34 @@
   }
   .seg-card.editing { border-color: var(--accent); background: #172554; box-shadow: 0 0 0 1px var(--accent); }
   .seg-card.insert-after { border-bottom: 3px solid #34d399; }
-  .seg-card.dual-target { border-color: var(--dual); box-shadow: 0 0 0 1px var(--dual); }
+  .seg-card.dual-target { border-color: var(--accent); background: #16243d; box-shadow: 0 0 0 1px var(--accent); }
 
-  /* 二重断面（分岐子区間）カード */
+  /* 二重断面（分岐子区間）カード：他カードと同トーンで控えめに階層表現 */
   .dual-card {
     display: flex; align-items: center; justify-content: space-between;
-    background: #1a1625; border: 1px solid #7c2d12; border-left: 3px solid var(--dual);
+    background: #172033; border: 1px solid var(--border); border-left: 3px solid #64748b;
     border-radius: 5px; padding: 5px 7px; gap: 4px; margin-left: 16px;
   }
-  .dual-card.editing { border-color: var(--dual); background: #431407; box-shadow: 0 0 0 1px var(--dual); }
-  .dual-card.insert-after { border-bottom: 3px solid #fb923c; }
+  .dual-card.editing { border-color: var(--accent); background: #172554; box-shadow: 0 0 0 1px var(--accent); }
+  .dual-card.insert-after { border-bottom: 3px solid #34d399; }
 
   .seg-idx {
     width: 20px; height: 20px; border-radius: 50%; background: var(--panel-light);
     display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0;
   }
   .dual-idx {
-    padding: 1px 4px; border-radius: 4px; background: #7c2d12; color: #fed7aa;
+    padding: 1px 5px; border-radius: 4px; background: var(--panel-light); color: var(--muted);
     font-size: 9px; font-weight: 700; flex-shrink: 0;
   }
   .seg-main { flex: 1; min-width: 0; cursor: pointer; }
   .seg-val { font-family: monospace; font-size: 13px; font-weight: 700; color: #fff; }
   .seg-type { font-size: 12px; color: var(--accent); margin-left: 5px; }
-  .dual-card .seg-type { color: #fdba74; }
   .seg-sub { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .seg-ops { display: flex; gap: 2px; flex-shrink: 0; }
+  .seg-ops { display: flex; gap: 3px; flex-shrink: 0; }
   .seg-ops button { padding: 4px 5px; font-size: 10px; }
+  .seg-ops button.has-dual { border-color: var(--accent); color: #7dd3fc; }
+  .seg-ops button.active-dual { background: var(--accent-dark); border-color: var(--accent); color: #fff; }
+  .seg-ops button.del-btn { color: #fca5a5; }
 
   /* Collapsed Dock Bar */
   .dock-collapsed-bar {
@@ -154,13 +158,12 @@
     padding: 5px 8px calc(6px + env(safe-area-inset-bottom)); flex-shrink: 0;
   }
   .input-dock.dual-mode {
-    background: #1c1412; border-top-color: var(--dual);
+    background: #122136; border-top-color: var(--accent);
   }
   .mode-banner {
     display: flex; justify-content: space-between; align-items: center;
     font-size: 10px; color: #7dd3fc; margin-bottom: 4px; gap: 4px;
   }
-  .input-dock.dual-mode .mode-banner { color: #fdba74; }
   .calc-mode-switch {
     display: flex; gap: 2px; background: var(--bg); padding: 2px; border-radius: 5px; border: 1px solid var(--border);
   }
@@ -226,7 +229,7 @@
     grid-row: span 2;
   }
   .keypad button.op-add.dual-commit {
-    background: #c2410c; border-color: #fb923c; color: #fff;
+    background: #0284c7; border-color: #38bdf8; color: #fff;
   }
 
   /* Modal */
@@ -278,7 +281,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">道路境界断面 <span class="badge">v1.17</span></div>
+    <div class="brand">道路境界断面 <span class="badge">v1.18</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()">保存</button>
@@ -488,7 +491,7 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v117';
+const STORAGE_KEY = 'road_boundary_section_state_v118';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -1020,6 +1023,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
 
   return {
     surfaceLines, subSurfaceLines, draftLines, dimH, dimV, labels, structDividers: mergedDividers, txtH, maxDimTier,
+    surfMinY: minY, surfMaxY: maxY,
     bounds: {
       minX: minX - 0.75,
       maxX: maxX + 0.75,
@@ -1031,13 +1035,15 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
 }
 
 // ==========================================
-// 4. 全測点1図面統合 SVGプレビュー描画（拡大時水平寸法クランプ対応）
+// 4. 全測点1図面統合 SVGプレビュー描画
 // ==========================================
 function renderPreview() {
   const svg = document.getElementById('previewSvg');
   const rect = svg.getBoundingClientRect();
   const sw = rect.width || 360;
   const sh = rect.height || 180;
+  const hudBottomY = 34;
+  const footerHeight = 20;
 
   const buildComposite = (effH) => {
     const items = [];
@@ -1070,9 +1076,10 @@ function renderPreview() {
   if (!viewTransform.initialized) {
     const activeSec = state.sections[state.activeSectionIdx];
     const rawActive = computeSectionGeometry(activeSec, state.flipped, true, 0.14);
+    const usableH0 = Math.max(90, sh - hudBottomY - footerHeight - 10);
     const w0 = Math.max(2, rawActive.bounds.maxX - rawActive.bounds.minX);
     const h0 = Math.max(1.5, rawActive.bounds.maxY - rawActive.bounds.minY);
-    const sc0 = Math.min((sw - 20) / w0, (sh - 40) / h0);
+    const sc0 = Math.min((sw - 20) / w0, usableH0 / h0);
     const screenEffH = Math.max(0.11, 10.0 / Math.max(15, sc0));
 
     const fitComp = buildComposite(screenEffH);
@@ -1080,11 +1087,12 @@ function renderPreview() {
     const b = activeItem.geo.bounds;
     const w = Math.max(2, b.maxX - b.minX);
     const h = Math.max(1.5, b.maxY - b.minY);
-    const sc = Math.min((sw - 20) / w, (sh - 42) / h);
+    const sc = Math.min((sw - 20) / w, usableH0 / h);
 
+    const viewCenterY = hudBottomY + (sh - hudBottomY - footerHeight) / 2;
     viewTransform.scale = sc;
     viewTransform.tx = sw / 2 - ((b.minX + b.maxX) / 2) * sc;
-    viewTransform.ty = sh / 2 + ((activeItem.topY + activeItem.botY) / 2) * sc + 16;
+    viewTransform.ty = viewCenterY + ((activeItem.topY + activeItem.botY) / 2) * sc;
     viewTransform.initialized = true;
   }
 
@@ -1098,22 +1106,17 @@ function renderPreview() {
 
   let out = '';
 
+  // 境界基準一点鎖線（フッター上端まで描画して文字重なりを防止）
   const bx = toX(0);
-  out += `<line x1="${bx}" y1="28" x2="${bx}" y2="${sh}" stroke="#f43f5e" stroke-width="0.8" stroke-dasharray="6,3,1,3" opacity="0.75"/>`;
-  out += `<text x="${bx + 4}" y="${sh - 17}" fill="#fda4af" font-size="10">境界</text>`;
-
-  const leftText = state.flipped ? '← 申請地側' : '← 道路側';
-  const rightText = state.flipped ? '道路側 →' : '申請地側 →';
-  out += `<text x="6" y="${sh - 6}" fill="#94a3b8" font-size="10">${leftText}</text>`;
-  out += `<text x="${sw - 6}" y="${sh - 6}" text-anchor="end" fill="#94a3b8" font-size="10">${rightText}</text>`;
+  out += `<line x1="${bx}" y1="${hudBottomY - 4}" x2="${bx}" y2="${sh - footerHeight}" stroke="#f43f5e" stroke-width="0.8" stroke-dasharray="6,3,1,3" opacity="0.75"/>`;
 
   for (const item of comp.items) {
     const { sec, idx, geo, offsetY } = item;
     const isActive = idx === state.activeSectionIdx;
 
     const titleX = toX(geo.bounds.minX + 0.15);
-    const titleY = toY(geo.bounds.maxY + offsetY - 0.18);
-    if (titleY > 30 && titleY < sh - 4) {
+    const titleY = toY(geo.bounds.maxY + offsetY - 0.14);
+    if (titleY > hudBottomY + 8 && titleY < sh - footerHeight - 2) {
       out += `<text x="${titleX}" y="${titleY}" fill="${isActive ? '#38bdf8' : '#94a3b8'}" font-size="${fontPx + 0.5}" font-weight="700">${escapeHtml(sec.name)}</text>`;
     }
 
@@ -1134,22 +1137,34 @@ function renderPreview() {
       out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4,2.5"/>`;
     }
 
-    // 水平寸法（拡大時に上端HUDバー下へ自動クランプして見切れ防止）
-    const tierStepPx = fontPx + 4;
-    const baseTopSafeY = 40;
+    // 水平寸法（拡大時は段組み(tier)の間隔を維持したままHUD直下へ平行シフト）
+    let dimHShiftY = 0;
+    const surfTopScreenY = toY(geo.surfMaxY + offsetY);
+    const surfBotScreenY = toY(geo.surfMinY + offsetY);
+    if (geo.dimH.length > 0 && surfBotScreenY > hudBottomY + 22) {
+      let minRawDy = Infinity;
+      let maxRawDy = -Infinity;
+      for (const d of geo.dimH) {
+        const sx1 = toX(d.x1), sx2 = toX(d.x2);
+        if (sx2 >= -10 && sx1 <= sw + 10) {
+          const rdy = toY(d.dimY + offsetY);
+          if (rdy < minRawDy) minRawDy = rdy;
+          if (rdy > maxRawDy) maxRawDy = rdy;
+        }
+      }
+      const targetTopY = hudBottomY + fontPx + 3;
+      if (minRawDy < targetTopY) {
+        const desiredShift = targetTopY - minRawDy;
+        const maxSafeShift = Math.max(0, (surfTopScreenY - 8) - maxRawDy);
+        dimHShiftY = Math.min(desiredShift, maxSafeShift);
+      }
+    }
+
     for (const d of geo.dimH) {
       const x1 = toX(d.x1), x2 = toX(d.x2);
       const y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY);
-      const rawDy = toY(d.dimY + offsetY);
-      const topLimit = baseTopSafeY + (geo.maxDimTier - d.tier) * tierStepPx;
-      const anchorTopY = Math.min(y1, y2);
-      const anchorBotY = Math.max(y1, y2);
-
-      let dy = rawDy;
-      if (rawDy < topLimit && anchorBotY > 34) {
-        const maxAllowedY = anchorTopY > 38 ? (anchorTopY - 6) : Math.max(topLimit, anchorBotY - 6);
-        dy = Math.min(topLimit, Math.max(rawDy, maxAllowedY));
-      }
+      const dy = toY(d.dimY + offsetY) + dimHShiftY;
+      if (dy < hudBottomY + 2 || dy > sh - footerHeight) continue;
 
       if (y1 - 3 > dy) {
         out += `<line x1="${x1}" y1="${y1 - 3}" x2="${x1}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.6" opacity="0.5"/>`;
@@ -1187,6 +1202,16 @@ function renderPreview() {
       out += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#fda4af" font-size="${fontPx}" font-weight="600">${escapeHtml(lb.text)}</text>`;
     }
   }
+
+  // 下端フッター帯（道路側 / 境界 / 申請地側 を同一ラインに整列）
+  out += `<rect x="0" y="${sh - footerHeight}" width="${sw}" height="${footerHeight}" fill="rgba(9, 13, 22, 0.92)"/>`;
+  out += `<line x1="0" y1="${sh - footerHeight}" x2="${sw}" y2="${sh - footerHeight}" stroke="#1e293b" stroke-width="1"/>`;
+  const leftText = state.flipped ? '← 申請地側' : '← 道路側';
+  const rightText = state.flipped ? '道路側 →' : '申請地側 →';
+  out += `<text x="6" y="${sh - 6}" fill="#94a3b8" font-size="10">${leftText}</text>`;
+  out += `<text x="${sw - 6}" y="${sh - 6}" text-anchor="end" fill="#94a3b8" font-size="10">${rightText}</text>`;
+  const clampedBx = Math.max(72, Math.min(sw - 72, bx));
+  out += `<text x="${clampedBx}" y="${sh - 6}" text-anchor="middle" fill="#fda4af" font-size="10" font-weight="700">境界</text>`;
 
   svg.innerHTML = out;
 
@@ -1328,7 +1353,7 @@ function renderSectionBar() {
   let html = '';
   state.sections.forEach((s, idx) => {
     const hasDual = [...(s.road || []), ...(s.private || [])].some(seg => seg.dualBranches?.length > 0);
-    html += `<button class="sec-tab ${idx === state.activeSectionIdx ? 'active' : ''}" onclick="selectSection(${idx})">${escapeHtml(s.name)}${hasDual ? '₂' : ''}</button>`;
+    html += `<button class="sec-tab ${idx === state.activeSectionIdx ? 'active' : ''}" onclick="selectSection(${idx})">${escapeHtml(s.name)}${hasDual ? '<span class="sec-dot"></span>' : ''}</button>`;
   });
   html += `<button class="sec-tab" onclick="addSection()">＋断面</button>`;
   html += `<div class="sec-tools">
@@ -1378,6 +1403,9 @@ function renderItemList() {
     const isEdit = formState.editingIdx === i && formState.dualParentIdx === null;
     const isInsAfter = formState.insertAfterIdx === i && formState.dualParentIdx === null;
     const isDualTarget = formState.dualParentIdx === i;
+    const branches = seg.dualBranches || [];
+    const dualBtnLabel = branches.length > 0 ? `二重(${branches.length})` : '二重';
+    const dualBtnClass = isDualTarget ? 'active-dual' : (branches.length > 0 ? 'has-dual' : '');
 
     html += `
       <div class="seg-card ${isEdit ? 'editing' : ''} ${isInsAfter ? 'insert-after' : ''} ${isDualTarget ? 'dual-target' : ''}">
@@ -1390,16 +1418,15 @@ function renderItemList() {
           <div class="seg-sub">${i === 0 ? '境界起点 → ' : ''}${outNote}${hypTag}</div>
         </div>
         <div class="seg-ops">
-          <button class="dual-btn ${isDualTarget ? 'active' : ''}" onclick="startDualFromSegment(${i})" title="この区間の始点から二重断面を分岐入力">二重</button>
+          <button class="${dualBtnClass}" onclick="startDualFromSegment(${i})" title="この区間の始点から二重断面を分岐入力">${dualBtnLabel}</button>
           <button onclick="setInsertAfter(${i})">＋挿入</button>
           <button onclick="moveSeg(${i}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button>
           <button onclick="moveSeg(${i}, 1)" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
-          <button class="danger" onclick="removeSeg(${i})">✕</button>
+          <button class="del-btn" onclick="removeSeg(${i})">✕</button>
         </div>
       </div>
     `;
 
-    const branches = seg.dualBranches || [];
     branches.forEach((dSeg, j) => {
       const dDyDisp = dSeg.dyType === 'L' ? 'L' : `${dSeg.dyType}${fmtNum(dSeg.dyVal)}`;
       const dOutLbl = formatLabelText(dSeg.type);
@@ -1422,7 +1449,7 @@ function renderItemList() {
             <button onclick="setDualInsertAfter(${i}, ${j})">＋挿入</button>
             <button onclick="moveDualSeg(${i}, ${j}, -1)" ${j === 0 ? 'disabled' : ''}>↑</button>
             <button onclick="moveDualSeg(${i}, ${j}, 1)" ${j === branches.length - 1 ? 'disabled' : ''}>↓</button>
-            <button class="danger" onclick="removeDualSeg(${i}, ${j})">✕</button>
+            <button class="del-btn" onclick="removeDualSeg(${i}, ${j})">✕</button>
           </div>
         </div>
       `;
