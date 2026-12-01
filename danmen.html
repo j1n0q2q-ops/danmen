@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.15</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.16</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -278,7 +278,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">道路境界断面 <span class="badge">v1.15</span></div>
+    <div class="brand">道路境界断面 <span class="badge">v1.16</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()">保存</button>
@@ -486,9 +486,9 @@ function encodeStringBytes(str, encoding) {
 }
 
 // ==========================================
-// 2. アプリ状態管理（各区間 seg.dualBranches に分岐二重断面を保持）
+// 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v115';
+const STORAGE_KEY = 'road_boundary_section_state_v116';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -505,31 +505,6 @@ const ACI_PALETTE = [
   { aci: 6, css: '#e879f9', name: 'マゼンタ(6)' },
   { aci: 8, css: '#94a3b8', name: '灰(8)' }
 ];
-
-function migrateStructureName(name) {
-  if (name === '重力式擁壁') return '擁壁';
-  if (name === '以下宅地') return '張コン';
-  return name;
-}
-
-function normalizeSectionSegments(sec) {
-  sec.road = sec.road || [];
-  sec.private = sec.private || [];
-  // 旧v1.14の roadSub / privateSub があれば先頭区間の dualBranches へ移行
-  if (Array.isArray(sec.roadSub) && sec.roadSub.length > 0 && sec.road.length > 0) {
-    sec.road[0].dualBranches = [...(sec.road[0].dualBranches || []), ...sec.roadSub];
-    delete sec.roadSub;
-  }
-  if (Array.isArray(sec.privateSub) && sec.privateSub.length > 0 && sec.private.length > 0) {
-    sec.private[0].dualBranches = [...(sec.private[0].dualBranches || []), ...sec.privateSub];
-    delete sec.privateSub;
-  }
-  [...sec.road, ...sec.private].forEach(s => {
-    s.type = migrateStructureName(s.type);
-    if (!Array.isArray(s.dualBranches)) s.dualBranches = [];
-    s.dualBranches.forEach(d => { d.type = migrateStructureName(d.type); });
-  });
-}
 
 function createDefaultState() {
   return {
@@ -580,19 +555,11 @@ function createDefaultState() {
 
 let state = (function loadSavedState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('road_boundary_section_state_v114');
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
-        const def = createDefaultState();
-        const merged = Object.assign(def, parsed);
-        merged.options = Object.assign(def.options, parsed.options || {});
-        const rec = Array.isArray(parsed.recentStructures) ? parsed.recentStructures.map(migrateStructureName) : [...DEFAULT_STRUCTURES];
-        merged.recentStructures = Array.from(new Set([...rec, ...DEFAULT_STRUCTURES]));
-        merged.sections.forEach(sec => normalizeSectionSegments(sec));
-        merged.layers = (merged.layers || def.layers).filter(l => l.key !== 'structure');
-        merged.activeSectionIdx = Math.min(merged.activeSectionIdx || 0, merged.sections.length - 1);
-        return merged;
+        return parsed;
       }
     }
   } catch (e) {}
@@ -623,7 +590,6 @@ function syncOptionsFromUI() {
   saveStateToLocal();
 }
 
-// 入力ドック状態（親区間編集・挿入・および親区間からの「二重」分岐追加・編集・挿入に対応）
 let formState = {
   dockOpen: false,
   calcMode: 'normal',
@@ -634,11 +600,11 @@ let formState = {
   hypLStr: '',
   hypSubType: 'dy',
   hypSubStr: '',
-  editingIdx: null,         // 主区間の編集中インデックス
-  insertAfterIdx: null,     // 主区間の挿入先インデックス
-  dualParentIdx: null,      // 二重断面の親区間インデックス（nullでなければ二重モード）
-  dualEditingIdx: null,     // 二重断面の編集中インデックス
-  dualInsertAfterIdx: null  // 二重断面の挿入先インデックス
+  editingIdx: null,
+  insertAfterIdx: null,
+  dualParentIdx: null,
+  dualEditingIdx: null,
+  dualInsertAfterIdx: null
 };
 
 let viewTransform = { scale: 1, tx: 0, ty: 0, initialized: false };
@@ -832,7 +798,6 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
       pts.push({ seg, i, x0: startX, y0: startY, x1: nx, y1: ny, dx, dy, dirX: side.dirX });
       trackPt(nx, ny);
 
-      // この主区間の始点 (startX, startY) から枝分かれする二重断面ランを構築
       if (!seg.isDraft) {
         const origIdx = (isDraftMain && formState.insertAfterIdx !== null && i > formState.insertAfterIdx) ? i - 1 : i;
         let dList = [...(seg.dualBranches || [])];
@@ -1066,7 +1031,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
 }
 
 // ==========================================
-// 4. 全測点1図面統合 SVGプレビュー描画
+// 4. 全測点1図面統合 SVGプレビュー描画（細線化済み）
 // ==========================================
 function renderPreview() {
   const svg = document.getElementById('previewSvg');
@@ -1134,7 +1099,7 @@ function renderPreview() {
   let out = '';
 
   const bx = toX(0);
-  out += `<line x1="${bx}" y1="28" x2="${bx}" y2="${sh}" stroke="#f43f5e" stroke-width="1" stroke-dasharray="6,3,1,3" opacity="0.75"/>`;
+  out += `<line x1="${bx}" y1="28" x2="${bx}" y2="${sh}" stroke="#f43f5e" stroke-width="0.8" stroke-dasharray="6,3,1,3" opacity="0.75"/>`;
   out += `<text x="${bx + 4}" y="38" fill="#fda4af" font-size="10">境界</text>`;
 
   const leftText = state.flipped ? '← 申請地側' : '← 道路側';
@@ -1150,27 +1115,30 @@ function renderPreview() {
     const titleY = toY(geo.bounds.maxY + offsetY - 0.18);
     out += `<text x="${titleX}" y="${titleY}" fill="${isActive ? '#38bdf8' : '#94a3b8'}" font-size="${fontPx + 0.5}" font-weight="700">${escapeHtml(sec.name)}</text>`;
 
-    out += `<circle cx="${bx}" cy="${toY(offsetY)}" r="${isActive ? '3.5' : '2.5'}" fill="#f43f5e" opacity="${isActive ? '1' : '0.6'}"/>`;
+    out += `<circle cx="${bx}" cy="${toY(offsetY)}" r="${isActive ? '2.5' : '2.0'}" fill="#f43f5e" opacity="${isActive ? '1' : '0.6'}"/>`;
 
+    // 細線化：主断面折れ線（1.1px / 非アクティブ 0.9px）
     for (const l of geo.surfaceLines) {
-      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#ffffff" stroke-width="${isActive ? '2.4' : '1.8'}" stroke-linecap="round" opacity="${isActive ? '1' : '0.78'}"/>`;
+      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#ffffff" stroke-width="${isActive ? '1.1' : '0.9'}" stroke-linecap="round" opacity="${isActive ? '1' : '0.78'}"/>`;
     }
 
+    // 細線化：二重断面折れ線（1.0px / 非アクティブ 0.85px）
     for (const l of geo.subSurfaceLines) {
-      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#fb923c" stroke-width="${isActive ? '2.0' : '1.5'}" stroke-dasharray="5,3" stroke-linecap="round" opacity="${isActive ? '0.95' : '0.72'}"/>`;
+      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#fb923c" stroke-width="${isActive ? '1.0' : '0.85'}" stroke-dasharray="4,2.5" stroke-linecap="round" opacity="${isActive ? '0.95' : '0.72'}"/>`;
     }
 
+    // 細線化：ドラフト入力線（1.2px）
     for (const l of geo.draftLines) {
-      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5,3"/>`;
+      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4,2.5"/>`;
     }
 
     for (const d of geo.dimH) {
       const x1 = toX(d.x1), x2 = toX(d.x2);
       const y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY);
       const dy = toY(d.dimY + offsetY);
-      out += `<line x1="${x1}" y1="${y1 - 3}" x2="${x1}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.7" opacity="0.5"/>`;
-      out += `<line x1="${x2}" y1="${y2 - 3}" x2="${x2}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.7" opacity="0.5"/>`;
-      out += `<line x1="${x1}" y1="${dy}" x2="${x2}" y2="${dy}" stroke="#facc15" stroke-width="1"/>`;
+      out += `<line x1="${x1}" y1="${y1 - 3}" x2="${x1}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.6" opacity="0.5"/>`;
+      out += `<line x1="${x2}" y1="${y2 - 3}" x2="${x2}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.6" opacity="0.5"/>`;
+      out += `<line x1="${x1}" y1="${dy}" x2="${x2}" y2="${dy}" stroke="#facc15" stroke-width="0.8"/>`;
       out += `<text x="${toX(d.textX)}" y="${dy - 2}" text-anchor="middle" fill="#fef08a" font-size="${fontPx}" font-family="monospace">${fmtDimVal(d.val)}</text>`;
     }
 
@@ -1180,16 +1148,16 @@ function renderPreview() {
       const y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY);
       const midY = (y1 + y2) / 2;
       const sgn = d.offsetX >= 0 ? 1 : -1;
-      out += `<line x1="${x}" y1="${y1}" x2="${dx + sgn * 2}" y2="${y1}" stroke="#38bdf8" stroke-width="0.7" opacity="0.6"/>`;
-      out += `<line x1="${x}" y1="${y2}" x2="${dx + sgn * 2}" y2="${y2}" stroke="#38bdf8" stroke-width="0.7" opacity="0.6"/>`;
-      out += `<line x1="${dx}" y1="${y1}" x2="${dx}" y2="${y2}" stroke="#38bdf8" stroke-width="1"/>`;
+      out += `<line x1="${x}" y1="${y1}" x2="${dx + sgn * 2}" y2="${y1}" stroke="#38bdf8" stroke-width="0.6" opacity="0.6"/>`;
+      out += `<line x1="${x}" y1="${y2}" x2="${dx + sgn * 2}" y2="${y2}" stroke="#38bdf8" stroke-width="0.6" opacity="0.6"/>`;
+      out += `<line x1="${dx}" y1="${y1}" x2="${dx}" y2="${y2}" stroke="#38bdf8" stroke-width="0.8"/>`;
       const tx = dx + sgn * (fontPx * 0.75);
       out += `<text x="${tx}" y="${midY}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${tx} ${midY})" fill="#7dd3fc" font-size="${fontPx}" font-family="monospace">${fmtDimVal(d.val)}</text>`;
     }
 
     for (const dv of geo.structDividers) {
       const dx = toX(dv.x);
-      out += `<line x1="${dx}" y1="${toY(dv.yTop + offsetY)}" x2="${dx}" y2="${toY(dv.yBot + offsetY)}" stroke="#fda4af" stroke-width="0.9" stroke-dasharray="3,2" opacity="0.8"/>`;
+      out += `<line x1="${dx}" y1="${toY(dv.yTop + offsetY)}" x2="${dx}" y2="${toY(dv.yBot + offsetY)}" stroke="#fda4af" stroke-width="0.7" stroke-dasharray="3,2" opacity="0.8"/>`;
     }
 
     for (const lb of geo.labels) {
@@ -1394,7 +1362,7 @@ function renderItemList() {
         <div class="seg-idx">${i + 1}</div>
         <div class="seg-main" onclick="startEditSegment(${i})">
           <div>
-            <span class="seg-val">${fmtNum(seg.dx)} / ${dyDisp}</span>
+            <span class="seg-val">${dyDisp} / ${fmtNum(seg.dx)}</span>
             <span class="seg-type">${escapeHtml(seg.type)}</span>
           </div>
           <div class="seg-sub">${i === 0 ? '境界起点 → ' : ''}${outNote}${hypTag}</div>
@@ -1409,7 +1377,6 @@ function renderItemList() {
       </div>
     `;
 
-    // この区間から分岐した二重断面リストを直下にインデント表示
     const branches = seg.dualBranches || [];
     branches.forEach((dSeg, j) => {
       const dDyDisp = dSeg.dyType === 'L' ? 'L' : `${dSeg.dyType}${fmtNum(dSeg.dyVal)}`;
@@ -1424,7 +1391,7 @@ function renderItemList() {
           <div class="dual-idx">↳二重${j + 1}</div>
           <div class="seg-main" onclick="startEditDualSegment(${i}, ${j})">
             <div>
-              <span class="seg-val">${fmtNum(dSeg.dx)} / ${dDyDisp}</span>
+              <span class="seg-val">${dDyDisp} / ${fmtNum(dSeg.dx)}</span>
               <span class="seg-type">${escapeHtml(dSeg.type)}</span>
             </div>
             <div class="seg-sub">${j === 0 ? `#${i + 1}始点分岐 → ` : ''}${dOutNote}${dHypTag}</div>
@@ -1891,7 +1858,6 @@ function commitSegment() {
   }
 }
 
-// 区間カードの「二重」ボタンタップ時（その区間の始点から二重断面を入力）
 function startDualFromSegment(parentIdx) {
   const seg = state.sections[state.activeSectionIdx][state.activeSide][parentIdx];
   if (!seg) return;
@@ -2062,11 +2028,7 @@ function importJSON(e) {
     try {
       const parsed = JSON.parse(ev.target.result);
       if (parsed && Array.isArray(parsed.sections)) {
-        const def = createDefaultState();
-        state = Object.assign(def, parsed);
-        state.options = Object.assign(def.options, parsed.options || {});
-        state.sections.forEach(sec => normalizeSectionSegments(sec));
-        state.layers = state.layers.filter(l => l.key !== 'structure');
+        state = parsed;
         state.activeSectionIdx = 0;
         applyOptionsToUI();
         resetView();
