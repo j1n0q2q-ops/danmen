@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.19</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.20</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -281,7 +281,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">道路境界断面 <span class="badge">v1.19</span></div>
+    <div class="brand">道路境界断面 <span class="badge">v1.20</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()">保存</button>
@@ -491,7 +491,7 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v119';
+const STORAGE_KEY = 'road_boundary_section_state_v120';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -558,7 +558,9 @@ function createDefaultState() {
 
 let state = (function loadSavedState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('road_boundary_section_state_v118');
+    const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v119')
+      || localStorage.getItem('road_boundary_section_state_v118');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
@@ -696,7 +698,6 @@ function computeHypotenuseResult() {
   }
 }
 
-// 構造物名はそのまま図面に表記
 function formatLabelText(raw) {
   if (!raw) return '';
   return String(raw).trim();
@@ -833,6 +834,9 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     runs.push({ side, isSub: false, pts });
   }
 
+  let segLineIdCounter = 1;
+  const allObstacleLines = [];
+
   for (const run of runs) {
     const pts = run.pts;
     const isSub = run.isSub;
@@ -847,23 +851,34 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
         continue;
       }
 
+      let ownLineId = null;
       if (p.dx > 0 || Math.abs(p.dy) > 0) {
+        ownLineId = segLineIdCounter++;
+        const lineObj = { id: ownLineId, x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 };
         if (isSub) {
-          subSurfaceLines.push({ x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 });
+          subSurfaceLines.push(lineObj);
         } else {
-          surfaceLines.push({ x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 });
+          surfaceLines.push(lineObj);
         }
+        allObstacleLines.push(lineObj);
       }
 
       if (p.dx > 0) {
+        const leftX = Math.min(p.x0, p.x1);
+        const rightX = Math.max(p.x0, p.x1);
+        const leftY = p.x0 <= p.x1 ? p.y0 : p.y1;
+        const rightY = p.x0 <= p.x1 ? p.y1 : p.y0;
+        const segTopY = Math.max(p.y0, p.y1);
         dimH.push({
-          x1: Math.min(p.x0, p.x1),
-          y1: p.x0 < p.x1 ? p.y0 : p.y1,
-          x2: Math.max(p.x0, p.x1),
-          y2: p.x0 < p.x1 ? p.y1 : p.y0,
+          ownLineId,
+          x1: leftX,
+          y1: leftY,
+          x2: rightX,
+          y2: rightY,
+          segTopY,
           val: p.dx,
-          tier: 0,
-          textX: 0
+          textX: (leftX + rightX) / 2,
+          dimY: segTopY
         });
       }
 
@@ -931,30 +946,82 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     }
   }
 
-  dimH.sort((a, b) => a.x1 - b.x1);
-  const dimPlaced = [];
-  for (let i = 0; i < dimH.length; i++) {
-    const d = dimH[i];
-    const wText = estimateTextWidth(fmtDimVal(d.val), txtH) + txtH * 1.3;
-    const mid = (d.x1 + d.x2) / 2;
-    d.textX = mid;
-    const spanLeft = Math.min(d.x1, mid - wText / 2);
-    const spanRight = Math.max(d.x2, mid + wText / 2);
+  // ==========================================
+  // 水平寸法の配置：断面線直上を基本とし、隣や断面線と重なる場合は上にスタック
+  // ==========================================
+  const baseClearance = Math.max(0.14, txtH * 1.15);
+  const stackStep = Math.max(0.18, txtH * 1.45);
+  const marginX = txtH * 0.35;
 
-    let tier = 0;
-    while (dimPlaced.some(p => p.tier === tier && !(spanRight <= p.left || spanLeft >= p.right))) {
-      tier++;
-    }
-    d.tier = tier;
-    dimPlaced.push({ left: spanLeft, right: spanRight, tier });
-  }
-  const maxDimTier = dimH.reduce((m, d) => Math.max(m, d.tier), 0);
-  const dimBaseY = maxY + Math.max(0.32, txtH * 2.2);
-  const tierStep = Math.max(0.24, txtH * 1.85);
-  dimH.forEach(d => {
-    d.dimY = dimBaseY + d.tier * tierStep;
+  // 標高が低い順、同標高帯(0.03m以内)なら幅が広い順に配置（広い区間を直上に優先配置）
+  const dimOrder = [...dimH].sort((a, b) => {
+    if (Math.abs(a.segTopY - b.segTopY) > 0.03) return a.segTopY - b.segTopY;
+    return b.val - a.val;
   });
 
+  const placedDimBoxes = [];
+  for (const d of dimOrder) {
+    const wText = estimateTextWidth(fmtDimVal(d.val), txtH);
+    const occLeft = Math.min(d.x1, d.textX - wText / 2) - marginX;
+    const occRight = Math.max(d.x2, d.textX + wText / 2) + marginX;
+
+    let candDimY = d.segTopY + baseClearance;
+
+    for (let iter = 0; iter < 24; iter++) {
+      let shifted = false;
+      const occBot = candDimY - txtH * 0.45;
+      const occTop = candDimY + txtH * 1.40;
+
+      // 1) すでに配置済みの水平寸法との重なり判定
+      for (const pBox of placedDimBoxes) {
+        const overlapX = occRight > pBox.left && occLeft < pBox.right;
+        const overlapY = occTop > pBox.bot && occBot < pBox.top;
+        if (overlapX && overlapY) {
+          candDimY = Math.max(candDimY + stackStep, pBox.top + txtH * 0.52);
+          shifted = true;
+          break;
+        }
+      }
+      if (shifted) continue;
+
+      // 2) 他区間の断面線（垂直壁・急勾配擁壁など）との交差・近接判定
+      for (const line of allObstacleLines) {
+        if (line.id === d.ownLineId) continue;
+        const lxMin = Math.min(line.x1, line.x2);
+        const lxMax = Math.max(line.x1, line.x2);
+        if (lxMax <= occLeft + 0.005 || lxMin >= occRight - 0.005) continue;
+
+        const lyMin = Math.min(line.y1, line.y2);
+        const lyMax = Math.max(line.y1, line.y2);
+        if (lyMax <= occBot - txtH * 0.25 || lyMin >= occTop) continue;
+
+        let localMaxY = lyMax;
+        if (Math.abs(line.x2 - line.x1) > 1e-6) {
+          const cx0 = Math.max(lxMin, occLeft);
+          const cx1 = Math.min(lxMax, occRight);
+          const yAt0 = line.y1 + (line.y2 - line.y1) * ((cx0 - line.x1) / (line.x2 - line.x1));
+          const yAt1 = line.y1 + (line.y2 - line.y1) * ((cx1 - line.x1) / (line.x2 - line.x1));
+          localMaxY = Math.max(yAt0, yAt1);
+        }
+        if (localMaxY > occBot - txtH * 0.25 && lyMin < occTop) {
+          candDimY = Math.max(candDimY + stackStep, localMaxY + baseClearance);
+          shifted = true;
+          break;
+        }
+      }
+      if (!shifted) break;
+    }
+
+    d.dimY = candDimY;
+    placedDimBoxes.push({
+      left: occLeft,
+      right: occRight,
+      bot: candDimY - txtH * 0.45,
+      top: candDimY + txtH * 1.40
+    });
+  }
+
+  // 垂直寸法の重なり回避
   dimV.sort((a, b) => (a.x1 + a.offsetX) - (b.x1 + b.offsetX));
   for (let i = 1; i < dimV.length; i++) {
     const cur = dimV[i];
@@ -968,6 +1035,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     }
   }
 
+  // 構造物名ラベルの配置（断面線下側）
   labels.sort((a, b) => a.x - b.x);
   const lblPlaced = [];
   const labelBaseY = minY - Math.max(0.30, txtH * 2.1);
@@ -1012,15 +1080,16 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
   }
 
   const maxLblRow = labels.reduce((m, l) => Math.max(m, l.row), 0);
+  const maxDimTopY = dimH.reduce((m, d) => Math.max(m, d.dimY + txtH * 1.5), maxY + txtH * 1.8);
 
   const totalRoad = (section.road || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
   const totalPriv = (section.private || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
 
-  const topBound = dimBaseY + maxDimTier * tierStep + txtH * 3.0;
+  const topBound = maxDimTopY + txtH * 1.8;
   const botBound = labelBaseY - maxLblRow * rowStep - txtH * 1.5;
 
   return {
-    surfaceLines, subSurfaceLines, draftLines, dimH, dimV, labels, structDividers: mergedDividers, txtH, maxDimTier,
+    surfaceLines, subSurfaceLines, draftLines, dimH, dimV, labels, structDividers: mergedDividers, txtH,
     surfMinY: minY, surfMaxY: maxY,
     bounds: {
       minX: minX - 0.75,
@@ -1113,7 +1182,7 @@ function renderPreview() {
     const isActive = idx === state.activeSectionIdx;
 
     const titleX = toX(geo.bounds.minX + 0.15);
-    const titleY = toY(geo.bounds.maxY + offsetY - 0.14);
+    const titleY = toY(geo.bounds.maxY + offsetY - 0.12);
     if (titleY > hudBottomY + 8 && titleY < sh - footerHeight - 2) {
       out += `<text x="${titleX}" y="${titleY}" fill="${isActive ? '#38bdf8' : '#94a3b8'}" font-size="${fontPx + 0.5}" font-weight="700">${escapeHtml(sec.name)}</text>`;
     }
@@ -1135,40 +1204,18 @@ function renderPreview() {
       out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4,2.5"/>`;
     }
 
-    // 水平寸法（拡大して高い構造物が画面上外にはみ出した時も段組み間隔を維持したままHUD直下へスティッキー表示）
-    let dimHShiftY = 0;
-    const surfTopScreenY = toY(geo.surfMaxY + offsetY);
-    const surfBotScreenY = toY(geo.surfMinY + offsetY);
-    if (geo.dimH.length > 0 && surfBotScreenY > hudBottomY + 26 && surfTopScreenY < sh - footerHeight - 10) {
-      let minRawDy = Infinity;
-      for (const d of geo.dimH) {
-        const sx1 = toX(d.x1), sx2 = toX(d.x2);
-        if (sx2 >= -20 && sx1 <= sw + 20) {
-          const rdy = toY(d.dimY + offsetY);
-          if (rdy < minRawDy) minRawDy = rdy;
-        }
-      }
-      const targetTopY = hudBottomY + fontPx + 4;
-      if (minRawDy < targetTopY) {
-        dimHShiftY = targetTopY - minRawDy;
-      }
-    }
-
+    // 水平寸法（各断面線直上配置＋重なり時上スタック）
     for (const d of geo.dimH) {
       const x1 = toX(d.x1), x2 = toX(d.x2);
       const y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY);
-      const dy = toY(d.dimY + offsetY) + dimHShiftY;
-      if (dy < hudBottomY + 2 || dy > sh - footerHeight - 4) continue;
+      const dy = toY(d.dimY + offsetY);
+      if (dy < hudBottomY + 2 || dy > sh - footerHeight - 2) continue;
 
-      if (y1 - 3 > dy) {
-        out += `<line x1="${x1}" y1="${y1 - 3}" x2="${x1}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.6" opacity="0.5"/>`;
-      } else if (y1 + 3 < dy) {
-        out += `<line x1="${x1}" y1="${Math.max(hudBottomY, y1)}" x2="${x1}" y2="${dy + 2}" stroke="#facc15" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.45"/>`;
+      if (y1 - 2 > dy) {
+        out += `<line x1="${x1}" y1="${y1 - 2}" x2="${x1}" y2="${dy - 2.5}" stroke="#facc15" stroke-width="0.6" opacity="0.55"/>`;
       }
-      if (y2 - 3 > dy) {
-        out += `<line x1="${x2}" y1="${y2 - 3}" x2="${x2}" y2="${dy - 2}" stroke="#facc15" stroke-width="0.6" opacity="0.5"/>`;
-      } else if (y2 + 3 < dy) {
-        out += `<line x1="${x2}" y1="${Math.max(hudBottomY, y2)}" x2="${x2}" y2="${dy + 2}" stroke="#facc15" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.45"/>`;
+      if (y2 - 2 > dy) {
+        out += `<line x1="${x2}" y1="${y2 - 2}" x2="${x2}" y2="${dy - 2.5}" stroke="#facc15" stroke-width="0.6" opacity="0.55"/>`;
       }
 
       out += `<line x1="${x1}" y1="${dy}" x2="${x2}" y2="${dy}" stroke="#facc15" stroke-width="0.8"/>`;
@@ -2268,13 +2315,13 @@ function buildDXFContent() {
     const midX = (x1 + x2) / 2;
     const extOver = txtH * 0.35;
     const bEnts = [];
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,x1.toFixed(4)],[20,(y1+0.04).toFixed(4)],[11,x1.toFixed(4)],[21,(dimY+extOver).toFixed(4)]);
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,x2.toFixed(4)],[20,(y2+0.04).toFixed(4)],[11,x2.toFixed(4)],[21,(dimY+extOver).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,x1.toFixed(4)],[20,(y1+0.03).toFixed(4)],[11,x1.toFixed(4)],[21,(dimY+extOver).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,x2.toFixed(4)],[20,(y2+0.03).toFixed(4)],[11,x2.toFixed(4)],[21,(dimY+extOver).toFixed(4)]);
     bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,x1.toFixed(4)],[20,dimY.toFixed(4)],[11,x2.toFixed(4)],[21,dimY.toFixed(4)]);
     const t = arrowSz * 0.45;
     bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(x1-t).toFixed(4)],[20,(dimY-t).toFixed(4)],[11,(x1+t).toFixed(4)],[21,(dimY+t).toFixed(4)]);
     bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(x2-t).toFixed(4)],[20,(dimY-t).toFixed(4)],[11,(x2+t).toFixed(4)],[21,(dimY+t).toFixed(4)]);
-    const textY = dimY + txtH * 0.28;
+    const textY = dimY + txtH * 0.25;
     const txtPairs = makeCenteredTextPairs('0', midX, textY, txtH, label, 0, 0);
     txtPairs.forEach(p => bEnts.push(p));
 
