@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.14</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.15</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -16,7 +16,7 @@
     --accent-dark: #0284c7;
     --road: #f59e0b;
     --priv: #10b981;
-    --sub-layer: #fb923c;
+    --dual: #fb923c;
     --danger: #ef4444;
     --btn-bg: #273549;
   }
@@ -50,6 +50,8 @@
   button.success { background: #059669; border-color: #34d399; color: #fff; }
   button.warn { background: #b45309; border-color: #f59e0b; color: #fff; }
   button.danger { background: #991b1b; border-color: #f87171; color: #fff; }
+  button.dual-btn { background: #431407; border-color: var(--dual); color: #fed7aa; }
+  button.dual-btn.active { background: #c2410c; border-color: #ffedd5; color: #fff; }
 
   /* Section Tabs */
   .section-bar {
@@ -68,7 +70,7 @@
 
   /* Preview Canvas Area */
   .preview-wrap {
-    position: relative; height: 29dvh; min-height: 165px; background: #090d16;
+    position: relative; height: 30dvh; min-height: 170px; background: #090d16;
     border-bottom: 1px solid var(--border); overflow: hidden; flex-shrink: 0;
     touch-action: none;
   }
@@ -93,31 +95,11 @@
     border-bottom: 1px solid var(--border); flex-shrink: 0;
   }
   .side-tab {
-    padding: 5px; text-align: center; font-weight: 700; font-size: 12px;
+    padding: 6px; text-align: center; font-weight: 700; font-size: 12px;
     border-bottom: 3px solid transparent; color: var(--muted); cursor: pointer;
   }
   .side-tab.road.active { color: var(--road); border-bottom-color: var(--road); background: rgba(245,158,11,0.12); }
   .side-tab.priv.active { color: var(--priv); border-bottom-color: var(--priv); background: rgba(16,185,129,0.12); }
-
-  /* Dual Section Profile Bar */
-  .profile-bar {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 4px 8px; background: #131c2e; border-bottom: 1px solid var(--border);
-    gap: 6px; flex-shrink: 0;
-  }
-  .profile-pills {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: 1;
-  }
-  .prof-btn {
-    padding: 4px 6px; font-size: 11px; border-radius: 4px; text-align: center;
-    background: var(--bg); border: 1px solid var(--border); color: var(--muted);
-  }
-  .prof-btn.active-main {
-    background: #1e3a5f; border-color: var(--accent); color: #fff;
-  }
-  .prof-btn.active-sub {
-    background: #431407; border-color: var(--sub-layer); color: #fed7aa;
-  }
 
   .item-list {
     flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; min-height: 52px;
@@ -125,21 +107,36 @@
   .seg-card {
     display: flex; align-items: center; justify-content: space-between;
     background: var(--panel); border: 1px solid var(--border); border-radius: 5px;
-    padding: 6px 8px; gap: 6px;
+    padding: 6px 7px; gap: 4px;
   }
-  .seg-card.sub-card { border-left: 3px solid var(--sub-layer); }
   .seg-card.editing { border-color: var(--accent); background: #172554; box-shadow: 0 0 0 1px var(--accent); }
   .seg-card.insert-after { border-bottom: 3px solid #34d399; }
+  .seg-card.dual-target { border-color: var(--dual); box-shadow: 0 0 0 1px var(--dual); }
+
+  /* 二重断面（分岐子区間）カード */
+  .dual-card {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #1a1625; border: 1px solid #7c2d12; border-left: 3px solid var(--dual);
+    border-radius: 5px; padding: 5px 7px; gap: 4px; margin-left: 16px;
+  }
+  .dual-card.editing { border-color: var(--dual); background: #431407; box-shadow: 0 0 0 1px var(--dual); }
+  .dual-card.insert-after { border-bottom: 3px solid #fb923c; }
+
   .seg-idx {
     width: 20px; height: 20px; border-radius: 50%; background: var(--panel-light);
     display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0;
   }
+  .dual-idx {
+    padding: 1px 4px; border-radius: 4px; background: #7c2d12; color: #fed7aa;
+    font-size: 9px; font-weight: 700; flex-shrink: 0;
+  }
   .seg-main { flex: 1; min-width: 0; cursor: pointer; }
   .seg-val { font-family: monospace; font-size: 13px; font-weight: 700; color: #fff; }
-  .seg-type { font-size: 12px; color: var(--accent); margin-left: 6px; }
-  .seg-sub { font-size: 10px; color: var(--muted); }
-  .seg-ops { display: flex; gap: 3px; flex-shrink: 0; }
-  .seg-ops button { padding: 4px 6px; font-size: 11px; }
+  .seg-type { font-size: 12px; color: var(--accent); margin-left: 5px; }
+  .dual-card .seg-type { color: #fdba74; }
+  .seg-sub { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seg-ops { display: flex; gap: 2px; flex-shrink: 0; }
+  .seg-ops button { padding: 4px 5px; font-size: 10px; }
 
   /* Collapsed Dock Bar */
   .dock-collapsed-bar {
@@ -156,10 +153,14 @@
     background: #131c2e; border-top: 1px solid var(--border);
     padding: 5px 8px calc(6px + env(safe-area-inset-bottom)); flex-shrink: 0;
   }
+  .input-dock.dual-mode {
+    background: #1c1412; border-top-color: var(--dual);
+  }
   .mode-banner {
     display: flex; justify-content: space-between; align-items: center;
     font-size: 10px; color: #7dd3fc; margin-bottom: 4px; gap: 4px;
   }
+  .input-dock.dual-mode .mode-banner { color: #fdba74; }
   .calc-mode-switch {
     display: flex; gap: 2px; background: var(--bg); padding: 2px; border-radius: 5px; border: 1px solid var(--border);
   }
@@ -221,8 +222,11 @@
   .keypad button.op-clear { background: #92400e; border-color: #f59e0b; color: #fef3c7; font-size: 11px; }
   .keypad button.op-cancel { background: #475569; border-color: #94a3b8; color: #fff; font-size: 11px; }
   .keypad button.op-add {
-    background: #059669; border-color: #34d399; color: #fff; font-size: 14px;
+    background: #059669; border-color: #34d399; color: #fff; font-size: 13px;
     grid-row: span 2;
+  }
+  .keypad button.op-add.dual-commit {
+    background: #c2410c; border-color: #fb923c; color: #fff;
   }
 
   /* Modal */
@@ -274,7 +278,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">道路境界断面 <span class="badge">v1.14</span></div>
+    <div class="brand">道路境界断面 <span class="badge">v1.15</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()">保存</button>
@@ -299,12 +303,11 @@
 
   <div class="editor-area">
     <div class="side-tabs" id="sideTabs"></div>
-    <div class="profile-bar" id="profileBar"></div>
     <div class="item-list" id="itemList"></div>
 
     <!-- Collapsed Dock Bar -->
     <div class="dock-collapsed-bar" id="dockCollapsedBar">
-      <button class="open-btn" id="openDockBtn" onclick="openInputDock()">＋ 新規区間を追加（テンキー展開）</button>
+      <button class="open-btn" onclick="openInputDock()">＋ 新規区間を追加（テンキー展開）</button>
     </div>
 
     <!-- Expanded Input Dock -->
@@ -483,9 +486,9 @@ function encodeStringBytes(str, encoding) {
 }
 
 // ==========================================
-// 2. アプリ状態管理（二重断面 roadSub / privateSub 対応）
+// 2. アプリ状態管理（各区間 seg.dualBranches に分岐二重断面を保持）
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v114';
+const STORAGE_KEY = 'road_boundary_section_state_v115';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -509,11 +512,29 @@ function migrateStructureName(name) {
   return name;
 }
 
+function normalizeSectionSegments(sec) {
+  sec.road = sec.road || [];
+  sec.private = sec.private || [];
+  // 旧v1.14の roadSub / privateSub があれば先頭区間の dualBranches へ移行
+  if (Array.isArray(sec.roadSub) && sec.roadSub.length > 0 && sec.road.length > 0) {
+    sec.road[0].dualBranches = [...(sec.road[0].dualBranches || []), ...sec.roadSub];
+    delete sec.roadSub;
+  }
+  if (Array.isArray(sec.privateSub) && sec.privateSub.length > 0 && sec.private.length > 0) {
+    sec.private[0].dualBranches = [...(sec.private[0].dualBranches || []), ...sec.privateSub];
+    delete sec.privateSub;
+  }
+  [...sec.road, ...sec.private].forEach(s => {
+    s.type = migrateStructureName(s.type);
+    if (!Array.isArray(s.dualBranches)) s.dualBranches = [];
+    s.dualBranches.forEach(d => { d.type = migrateStructureName(d.type); });
+  });
+}
+
 function createDefaultState() {
   return {
     activeSectionIdx: 0,
-    activeSide: 'road',       // 'road' | 'private'
-    activeProfile: 'main',    // 'main' (上層・主断面) | 'sub' (下層・二重断面)
+    activeSide: 'road',
     flipped: false,
     recentStructures: [...DEFAULT_STRUCTURES],
     options: {
@@ -527,27 +548,25 @@ function createDefaultState() {
       {
         name: '測点1',
         road: [
-          { dx: 4.50, dyType: '-', dyVal: 0.09, type: 'AS車道' },
-          { dx: 0.30, dyType: '-', dyVal: 0.02, type: 'L型側溝' },
-          { dx: 0.15, dyType: '+', dyVal: 0.15, type: 'L型側溝' },
-          { dx: 1.80, dyType: '+', dyVal: 0.03, type: 'AS歩道' },
-          { dx: 0,    dyType: '+', dyVal: 0.12, type: '地先境界B' },
-          { dx: 0.12, dyType: 'L', dyVal: 0,    type: 'ブロック天端' },
-          { dx: 0.80, dyType: 'L', dyVal: 0,    type: '以下土' }
+          { dx: 4.50, dyType: '-', dyVal: 0.09, type: 'AS車道', dualBranches: [] },
+          { dx: 0.30, dyType: '-', dyVal: 0.02, type: 'L型側溝', dualBranches: [] },
+          { dx: 0.15, dyType: '+', dyVal: 0.15, type: 'L型側溝', dualBranches: [] },
+          { dx: 1.80, dyType: '+', dyVal: 0.03, type: 'AS歩道', dualBranches: [] },
+          { dx: 0,    dyType: '+', dyVal: 0.12, type: '地先境界B', dualBranches: [] },
+          { dx: 0.12, dyType: 'L', dyVal: 0,    type: 'ブロック天端', dualBranches: [] },
+          { dx: 0.80, dyType: 'L', dyVal: 0,    type: '以下土', dualBranches: [] }
         ],
-        roadSub: [],
         private: [
-          { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝' },
-          { dx: 0,    dyType: '-', dyVal: 0.35, type: 'U字溝' },
-          { dx: 0.30, dyType: 'L', dyVal: 0,    type: 'U字溝' },
-          { dx: 0,    dyType: '+', dyVal: 0.35, type: 'U字溝' },
-          { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝天端' },
-          { dx: 0.45, dyType: '+', dyVal: 1.25, type: '擁壁', hypNote: '斜辺1.33' },
-          { dx: 0.25, dyType: 'L', dyVal: 0,    type: '擁壁天端' },
-          { dx: 0,    dyType: '+', dyVal: 0.20, type: 'フェンス基礎' },
-          { dx: 1.50, dyType: 'L', dyVal: 0,    type: '張コン' }
-        ],
-        privateSub: []
+          { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝', dualBranches: [] },
+          { dx: 0,    dyType: '-', dyVal: 0.35, type: 'U字溝', dualBranches: [] },
+          { dx: 0.30, dyType: 'L', dyVal: 0,    type: 'U字溝', dualBranches: [] },
+          { dx: 0,    dyType: '+', dyVal: 0.35, type: 'U字溝', dualBranches: [] },
+          { dx: 0.10, dyType: 'L', dyVal: 0,    type: 'U字溝天端', dualBranches: [] },
+          { dx: 0.45, dyType: '+', dyVal: 1.25, type: '擁壁', hypNote: '斜辺1.33', dualBranches: [] },
+          { dx: 0.25, dyType: 'L', dyVal: 0,    type: '擁壁天端', dualBranches: [] },
+          { dx: 0,    dyType: '+', dyVal: 0.20, type: 'フェンス基礎', dualBranches: [] },
+          { dx: 1.50, dyType: 'L', dyVal: 0,    type: '張コン', dualBranches: [] }
+        ]
       }
     ],
     layers: [
@@ -561,7 +580,7 @@ function createDefaultState() {
 
 let state = (function loadSavedState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('road_boundary_section_state_v113');
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('road_boundary_section_state_v114');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
@@ -570,15 +589,7 @@ let state = (function loadSavedState() {
         merged.options = Object.assign(def.options, parsed.options || {});
         const rec = Array.isArray(parsed.recentStructures) ? parsed.recentStructures.map(migrateStructureName) : [...DEFAULT_STRUCTURES];
         merged.recentStructures = Array.from(new Set([...rec, ...DEFAULT_STRUCTURES]));
-        merged.sections.forEach(sec => {
-          sec.road = sec.road || [];
-          sec.roadSub = sec.roadSub || [];
-          sec.private = sec.private || [];
-          sec.privateSub = sec.privateSub || [];
-          [...sec.road, ...sec.roadSub, ...sec.private, ...sec.privateSub].forEach(s => {
-            s.type = migrateStructureName(s.type);
-          });
-        });
+        merged.sections.forEach(sec => normalizeSectionSegments(sec));
         merged.layers = (merged.layers || def.layers).filter(l => l.key !== 'structure');
         merged.activeSectionIdx = Math.min(merged.activeSectionIdx || 0, merged.sections.length - 1);
         return merged;
@@ -587,11 +598,6 @@ let state = (function loadSavedState() {
   } catch (e) {}
   return createDefaultState();
 })();
-
-function getActiveListKey(side = state.activeSide, profile = state.activeProfile) {
-  if (side === 'road') return profile === 'sub' ? 'roadSub' : 'road';
-  return profile === 'sub' ? 'privateSub' : 'private';
-}
 
 function saveStateToLocal() {
   try {
@@ -617,6 +623,7 @@ function syncOptionsFromUI() {
   saveStateToLocal();
 }
 
+// 入力ドック状態（親区間編集・挿入・および親区間からの「二重」分岐追加・編集・挿入に対応）
 let formState = {
   dockOpen: false,
   calcMode: 'normal',
@@ -625,10 +632,13 @@ let formState = {
   dxStr: '',
   dyStr: 'L',
   hypLStr: '',
-  hypSubType: 'dy',   // 'dy' (高低差) | 'dx' (水平) | 'bu' (勾配〇分)
+  hypSubType: 'dy',
   hypSubStr: '',
-  editingIdx: null,
-  insertAfterIdx: null
+  editingIdx: null,         // 主区間の編集中インデックス
+  insertAfterIdx: null,     // 主区間の挿入先インデックス
+  dualParentIdx: null,      // 二重断面の親区間インデックス（nullでなければ二重モード）
+  dualEditingIdx: null,     // 二重断面の編集中インデックス
+  dualInsertAfterIdx: null  // 二重断面の挿入先インデックス
 };
 
 let viewTransform = { scale: 1, tx: 0, ty: 0, initialized: false };
@@ -691,7 +701,6 @@ function computeHypotenuseResult() {
       msg: `自動算出 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}`
     };
   } else {
-    // 勾配（〇分）：水平 (bu / 10) : 垂直 1
     let sign = '+';
     let numPart = rawSub;
     if (rawSub === 'L') {
@@ -749,7 +758,7 @@ function fmtDimVal(n) {
 }
 
 function getDraftSegmentIfValid() {
-  if (!formState.dockOpen || formState.editingIdx !== null) return null;
+  if (!formState.dockOpen || formState.editingIdx !== null || formState.dualEditingIdx !== null) return null;
   const type = (document.getElementById('inputType')?.value || '').trim() || '構造物';
   if (formState.calcMode === 'hyp') {
     const res = computeHypotenuseResult();
@@ -798,38 +807,69 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
 
   const draftSeg = includeDraft ? getDraftSegmentIfValid() : null;
 
-  const sideRuns = [];
+  const runs = [];
   for (const side of sides) {
-    for (const prof of ['main', 'sub']) {
-      const listKey = getActiveListKey(side.key, prof);
-      let list = [...(section[listKey] || [])];
-      if (draftSeg && side.key === state.activeSide && prof === state.activeProfile) {
-        if (formState.insertAfterIdx !== null) {
-          list.splice(formState.insertAfterIdx + 1, 0, draftSeg);
-        } else {
-          list.push(draftSeg);
+    let list = [...(section[side.key] || [])];
+    const isDraftMain = draftSeg && side.key === state.activeSide && formState.dualParentIdx === null;
+    if (isDraftMain) {
+      if (formState.insertAfterIdx !== null) {
+        list.splice(formState.insertAfterIdx + 1, 0, draftSeg);
+      } else {
+        list.push(draftSeg);
+      }
+    }
+
+    let cx = 0, cy = 0;
+    const pts = [];
+    for (let i = 0; i < list.length; i++) {
+      const seg = list[i];
+      const startX = cx;
+      const startY = cy;
+      const dx = Math.max(0, Number(seg.dx) || 0);
+      const dy = getSignedDy(seg);
+      const nx = cx + side.dirX * dx;
+      const ny = cy + dy;
+      pts.push({ seg, i, x0: startX, y0: startY, x1: nx, y1: ny, dx, dy, dirX: side.dirX });
+      trackPt(nx, ny);
+
+      // この主区間の始点 (startX, startY) から枝分かれする二重断面ランを構築
+      if (!seg.isDraft) {
+        const origIdx = (isDraftMain && formState.insertAfterIdx !== null && i > formState.insertAfterIdx) ? i - 1 : i;
+        let dList = [...(seg.dualBranches || [])];
+        if (draftSeg && side.key === state.activeSide && formState.dualParentIdx === origIdx) {
+          if (formState.dualInsertAfterIdx !== null) {
+            dList.splice(formState.dualInsertAfterIdx + 1, 0, draftSeg);
+          } else {
+            dList.push(draftSeg);
+          }
+        }
+        if (dList.length > 0) {
+          let dcx = startX, dcy = startY;
+          const dPts = [];
+          for (let j = 0; j < dList.length; j++) {
+            const dSeg = dList[j];
+            const ddx = Math.max(0, Number(dSeg.dx) || 0);
+            const ddy = getSignedDy(dSeg);
+            const dnx = dcx + side.dirX * ddx;
+            const dny = dcy + ddy;
+            dPts.push({ seg: dSeg, i: j, x0: dcx, y0: dcy, x1: dnx, y1: dny, dx: ddx, dy: ddy, dirX: side.dirX });
+            trackPt(dnx, dny);
+            dcx = dnx;
+            dcy = dny;
+          }
+          runs.push({ side, isSub: true, pts: dPts });
         }
       }
-      let cx = 0, cy = 0;
-      const pts = [];
-      for (let i = 0; i < list.length; i++) {
-        const seg = list[i];
-        const dx = Math.max(0, Number(seg.dx) || 0);
-        const dy = getSignedDy(seg);
-        const nx = cx + side.dirX * dx;
-        const ny = cy + dy;
-        pts.push({ seg, i, x0: cx, y0: cy, x1: nx, y1: ny, dx, dy, dirX: side.dirX, prof });
-        trackPt(nx, ny);
-        cx = nx;
-        cy = ny;
-      }
-      sideRuns.push({ side, prof, pts });
+
+      cx = nx;
+      cy = ny;
     }
+    runs.push({ side, isSub: false, pts });
   }
 
-  for (const run of sideRuns) {
+  for (const run of runs) {
     const pts = run.pts;
-    const isSub = run.prof === 'sub';
+    const isSub = run.isSub;
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i];
       const next = pts[i + 1];
@@ -1112,12 +1152,10 @@ function renderPreview() {
 
     out += `<circle cx="${bx}" cy="${toY(offsetY)}" r="${isActive ? '3.5' : '2.5'}" fill="#f43f5e" opacity="${isActive ? '1' : '0.6'}"/>`;
 
-    // 上層（主断面）実線
     for (const l of geo.surfaceLines) {
       out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#ffffff" stroke-width="${isActive ? '2.4' : '1.8'}" stroke-linecap="round" opacity="${isActive ? '1' : '0.78'}"/>`;
     }
 
-    // 下層（二重断面）破線
     for (const l of geo.subSurfaceLines) {
       out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#fb923c" stroke-width="${isActive ? '2.0' : '1.5'}" stroke-dasharray="5,3" stroke-linecap="round" opacity="${isActive ? '0.95' : '0.72'}"/>`;
     }
@@ -1165,8 +1203,8 @@ function renderPreview() {
   const activeSec = state.sections[state.activeSectionIdx];
   const activeGeo = comp.items[state.activeSectionIdx]?.geo;
   if (activeSec && activeGeo) {
-    const subCnt = (activeSec.roadSub?.length || 0) + (activeSec.privateSub?.length || 0);
-    const dualTag = subCnt > 0 ? '[二重]' : '';
+    const hasDual = [...(activeSec.road || []), ...(activeSec.private || [])].some(s => s.dualBranches?.length > 0);
+    const dualTag = hasDual ? '[二重]' : '';
     document.getElementById('hudInfo').innerHTML =
       `<b>${escapeHtml(activeSec.name)}</b>${dualTag}(${state.sections.length}断面)｜道:${fmtDimVal(activeGeo.totals.road)} 申:${fmtDimVal(activeGeo.totals.priv)} 計:${fmtDimVal(activeGeo.totals.all)}m`;
   }
@@ -1236,6 +1274,11 @@ function escapeHtml(s) {
 
 function openInputDock() {
   formState.dockOpen = true;
+  formState.dualParentIdx = null;
+  formState.dualEditingIdx = null;
+  formState.dualInsertAfterIdx = null;
+  formState.editingIdx = null;
+  formState.insertAfterIdx = null;
   formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
   formState.overwritePending = true;
   renderAll();
@@ -1245,6 +1288,9 @@ function closeInputDock() {
   formState.dockOpen = false;
   formState.editingIdx = null;
   formState.insertAfterIdx = null;
+  formState.dualParentIdx = null;
+  formState.dualEditingIdx = null;
+  formState.dualInsertAfterIdx = null;
   formState.overwritePending = false;
   renderAll();
 }
@@ -1291,8 +1337,8 @@ function renderSectionBar() {
   const bar = document.getElementById('sectionBar');
   let html = '';
   state.sections.forEach((s, idx) => {
-    const hasSub = (s.roadSub?.length || 0) + (s.privateSub?.length || 0) > 0;
-    html += `<button class="sec-tab ${idx === state.activeSectionIdx ? 'active' : ''}" onclick="selectSection(${idx})">${escapeHtml(s.name)}${hasSub ? '₂' : ''}</button>`;
+    const hasDual = [...(s.road || []), ...(s.private || [])].some(seg => seg.dualBranches?.length > 0);
+    html += `<button class="sec-tab ${idx === state.activeSectionIdx ? 'active' : ''}" onclick="selectSection(${idx})">${escapeHtml(s.name)}${hasDual ? '₂' : ''}</button>`;
   });
   html += `<button class="sec-tab" onclick="addSection()">＋断面</button>`;
   html += `<div class="sec-tools">
@@ -1308,8 +1354,10 @@ function renderSideTabs() {
   const tabs = document.getElementById('sideTabs');
   const roadPos = state.flipped ? '右' : '左';
   const privPos = state.flipped ? '左' : '右';
-  const roadCnt = (sec.road?.length || 0) + (sec.roadSub?.length ? `+${sec.roadSub.length}` : '');
-  const privCnt = (sec.private?.length || 0) + (sec.privateSub?.length ? `+${sec.privateSub.length}` : '');
+  const roadDual = (sec.road || []).reduce((n, s) => n + (s.dualBranches?.length || 0), 0);
+  const privDual = (sec.private || []).reduce((n, s) => n + (s.dualBranches?.length || 0), 0);
+  const roadCnt = (sec.road?.length || 0) + (roadDual ? `+${roadDual}` : '');
+  const privCnt = (sec.private?.length || 0) + (privDual ? `+${privDual}` : '');
   tabs.innerHTML = `
     <div class="side-tab road ${state.activeSide === 'road' ? 'active' : ''}" onclick="selectSide('road')">
       道路側（${roadPos}・${roadCnt}）
@@ -1320,47 +1368,29 @@ function renderSideTabs() {
   `;
 }
 
-function renderProfileBar() {
-  const sec = state.sections[state.activeSectionIdx];
-  const mainKey = getActiveListKey(state.activeSide, 'main');
-  const subKey = getActiveListKey(state.activeSide, 'sub');
-  const mainCnt = (sec[mainKey] || []).length;
-  const subCnt = (sec[subKey] || []).length;
-  const bar = document.getElementById('profileBar');
-  bar.innerHTML = `
-    <span style="font-size:10px; color:var(--muted); white-space:nowrap;">断面線:</span>
-    <div class="profile-pills">
-      <button class="prof-btn ${state.activeProfile === 'main' ? 'active-main' : ''}" onclick="selectProfile('main')">
-        上層（主断面・${mainCnt}）
-      </button>
-      <button class="prof-btn ${state.activeProfile === 'sub' ? 'active-sub' : ''}" onclick="selectProfile('sub')">
-        下層（二重断面・${subCnt}）
-      </button>
-    </div>
-  `;
-}
-
 function renderItemList() {
   const sec = state.sections[state.activeSectionIdx];
-  const listKey = getActiveListKey();
-  const list = sec[listKey] || [];
-  const isSub = state.activeProfile === 'sub';
+  const list = sec[state.activeSide] || [];
   const container = document.getElementById('itemList');
   if (list.length === 0) {
     container.innerHTML = `<div style="text-align:center; color:var(--muted); padding:18px; font-size:12px;">
-      ${isSub ? '下層（二重断面）の区間がありません。基礎・管底・地山線などが必要な場合に追加してください。' : '区間がありません。「＋ 新規区間を追加」から境界(0,0)側より順に追加してください。'}
+      区間がありません。「＋ 新規区間を追加」から境界(0,0)側より順に追加してください。
     </div>`;
     return;
   }
-  container.innerHTML = list.map((seg, i) => {
+
+  let html = '';
+  list.forEach((seg, i) => {
     const dyDisp = seg.dyType === 'L' ? 'L' : `${seg.dyType}${fmtNum(seg.dyVal)}`;
     const outLbl = formatLabelText(seg.type);
     const outNote = outLbl ? `図面文字:「${outLbl}」` : '文字非表示';
     const hypTag = seg.hypNote ? ` [${escapeHtml(seg.hypNote)}]` : '';
-    const isEdit = formState.editingIdx === i;
-    const isInsAfter = formState.insertAfterIdx === i;
-    return `
-      <div class="seg-card ${isSub ? 'sub-card' : ''} ${isEdit ? 'editing' : ''} ${isInsAfter ? 'insert-after' : ''}">
+    const isEdit = formState.editingIdx === i && formState.dualParentIdx === null;
+    const isInsAfter = formState.insertAfterIdx === i && formState.dualParentIdx === null;
+    const isDualTarget = formState.dualParentIdx === i;
+
+    html += `
+      <div class="seg-card ${isEdit ? 'editing' : ''} ${isInsAfter ? 'insert-after' : ''} ${isDualTarget ? 'dual-target' : ''}">
         <div class="seg-idx">${i + 1}</div>
         <div class="seg-main" onclick="startEditSegment(${i})">
           <div>
@@ -1370,6 +1400,7 @@ function renderItemList() {
           <div class="seg-sub">${i === 0 ? '境界起点 → ' : ''}${outNote}${hypTag}</div>
         </div>
         <div class="seg-ops">
+          <button class="dual-btn ${isDualTarget ? 'active' : ''}" onclick="startDualFromSegment(${i})" title="この区間の始点から二重断面を分岐入力">二重</button>
           <button onclick="setInsertAfter(${i})">＋挿入</button>
           <button onclick="moveSeg(${i}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button>
           <button onclick="moveSeg(${i}, 1)" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
@@ -1377,7 +1408,39 @@ function renderItemList() {
         </div>
       </div>
     `;
-  }).join('');
+
+    // この区間から分岐した二重断面リストを直下にインデント表示
+    const branches = seg.dualBranches || [];
+    branches.forEach((dSeg, j) => {
+      const dDyDisp = dSeg.dyType === 'L' ? 'L' : `${dSeg.dyType}${fmtNum(dSeg.dyVal)}`;
+      const dOutLbl = formatLabelText(dSeg.type);
+      const dOutNote = dOutLbl ? `図面文字:「${dOutLbl}」` : '文字非表示';
+      const dHypTag = dSeg.hypNote ? ` [${escapeHtml(dSeg.hypNote)}]` : '';
+      const isDEdit = formState.dualParentIdx === i && formState.dualEditingIdx === j;
+      const isDIns = formState.dualParentIdx === i && formState.dualInsertAfterIdx === j;
+
+      html += `
+        <div class="dual-card ${isDEdit ? 'editing' : ''} ${isDIns ? 'insert-after' : ''}">
+          <div class="dual-idx">↳二重${j + 1}</div>
+          <div class="seg-main" onclick="startEditDualSegment(${i}, ${j})">
+            <div>
+              <span class="seg-val">${fmtNum(dSeg.dx)} / ${dDyDisp}</span>
+              <span class="seg-type">${escapeHtml(dSeg.type)}</span>
+            </div>
+            <div class="seg-sub">${j === 0 ? `#${i + 1}始点分岐 → ` : ''}${dOutNote}${dHypTag}</div>
+          </div>
+          <div class="seg-ops">
+            <button onclick="setDualInsertAfter(${i}, ${j})">＋挿入</button>
+            <button onclick="moveDualSeg(${i}, ${j}, -1)" ${j === 0 ? 'disabled' : ''}>↑</button>
+            <button onclick="moveDualSeg(${i}, ${j}, 1)" ${j === branches.length - 1 ? 'disabled' : ''}>↓</button>
+            <button class="danger" onclick="removeDualSeg(${i}, ${j})">✕</button>
+          </div>
+        </div>
+      `;
+    });
+  });
+
+  container.innerHTML = html;
 }
 
 function renderChips() {
@@ -1395,12 +1458,8 @@ function syncInputDisplay() {
   collapsedBar.style.display = formState.dockOpen ? 'none' : 'flex';
   inputDock.style.display = formState.dockOpen ? 'block' : 'none';
 
-  const openDockBtn = document.getElementById('openDockBtn');
-  if (openDockBtn) {
-    openDockBtn.textContent = state.activeProfile === 'sub'
-      ? '＋ 下層（二重断面）に区間を追加'
-      : '＋ 新規区間を追加（テンキー展開）';
-  }
+  const isDualMode = formState.dualParentIdx !== null;
+  inputDock.classList.toggle('dual-mode', isDualMode);
 
   const isHyp = formState.calcMode === 'hyp';
   document.getElementById('btnModeNormal').classList.toggle('active', !isHyp);
@@ -1438,20 +1497,39 @@ function syncInputDisplay() {
   const commitBtn = document.getElementById('commitBtn');
   const clearOrCancelBtn = document.getElementById('clearOrCancelBtn');
   const modeLbl = document.getElementById('modeLabel');
-  const profPrefix = state.activeProfile === 'sub' ? '[二重] ' : '';
 
-  if (formState.editingIdx !== null) {
-    modeLbl.textContent = `${profPrefix}編集中: #${formState.editingIdx + 1} を修正`;
+  commitBtn.classList.toggle('dual-commit', isDualMode);
+
+  if (isDualMode) {
+    const pNum = formState.dualParentIdx + 1;
+    if (formState.dualEditingIdx !== null) {
+      modeLbl.textContent = `二重編集中: #${pNum} → 二重${formState.dualEditingIdx + 1}`;
+      commitBtn.textContent = '✓ 更新';
+      clearOrCancelBtn.textContent = '取消';
+      clearOrCancelBtn.className = 'op-cancel';
+    } else if (formState.dualInsertAfterIdx !== null) {
+      modeLbl.textContent = `二重挿入: #${pNum} → 二重${formState.dualInsertAfterIdx + 1}の後`;
+      commitBtn.textContent = '＋ 挿入';
+      clearOrCancelBtn.textContent = '取消';
+      clearOrCancelBtn.className = 'op-cancel';
+    } else {
+      modeLbl.textContent = `二重追加（#${pNum}始点から分岐）`;
+      commitBtn.textContent = '二重追加';
+      clearOrCancelBtn.textContent = '終了';
+      clearOrCancelBtn.className = 'op-cancel';
+    }
+  } else if (formState.editingIdx !== null) {
+    modeLbl.textContent = `編集中: #${formState.editingIdx + 1} を修正`;
     commitBtn.textContent = '✓ 更新';
     clearOrCancelBtn.textContent = '取消';
     clearOrCancelBtn.className = 'op-cancel';
   } else if (formState.insertAfterIdx !== null) {
-    modeLbl.textContent = `${profPrefix}挿入: #${formState.insertAfterIdx + 1} の直後`;
+    modeLbl.textContent = `挿入: #${formState.insertAfterIdx + 1} の直後`;
     commitBtn.textContent = '＋ 挿入';
     clearOrCancelBtn.textContent = '取消';
     clearOrCancelBtn.className = 'op-cancel';
   } else {
-    modeLbl.textContent = `${profPrefix}新規追加（境界側から外側へ）`;
+    modeLbl.textContent = '新規追加（境界側から外側へ）';
     commitBtn.textContent = '追加';
     clearOrCancelBtn.textContent = 'クリア';
     clearOrCancelBtn.className = 'op-clear';
@@ -1459,7 +1537,7 @@ function syncInputDisplay() {
 }
 
 function handleClearOrCancel() {
-  if (formState.editingIdx !== null || formState.insertAfterIdx !== null) {
+  if (formState.dualParentIdx !== null || formState.editingIdx !== null || formState.insertAfterIdx !== null) {
     cancelEdit();
   } else {
     clearCurrentInput();
@@ -1470,7 +1548,6 @@ function renderAll() {
   saveStateToLocal();
   renderSectionBar();
   renderSideTabs();
-  renderProfileBar();
   renderItemList();
   renderChips();
   syncInputDisplay();
@@ -1483,11 +1560,10 @@ function resetNewProject() {
   state = {
     activeSectionIdx: 0,
     activeSide: 'road',
-    activeProfile: 'main',
     flipped: false,
     recentStructures: state.recentStructures,
     options: state.options,
-    sections: [{ name: '測点1', road: [], roadSub: [], private: [], privateSub: [] }],
+    sections: [{ name: '測点1', road: [], private: [] }],
     layers: state.layers
   };
   cancelEdit();
@@ -1503,7 +1579,7 @@ function selectSection(idx) {
 }
 function addSection() {
   const n = state.sections.length + 1;
-  state.sections.push({ name: `測点${n}`, road: [], roadSub: [], private: [], privateSub: [] });
+  state.sections.push({ name: `測点${n}`, road: [], private: [] });
   state.activeSectionIdx = state.sections.length - 1;
   cancelEdit();
   resetView();
@@ -1539,11 +1615,6 @@ function deleteSection() {
 }
 function selectSide(side) {
   state.activeSide = side;
-  cancelEdit();
-  renderAll();
-}
-function selectProfile(prof) {
-  state.activeProfile = prof;
   cancelEdit();
   renderAll();
 }
@@ -1775,17 +1846,35 @@ function commitSegment() {
   if (!seg) return;
   promoteRecentStructure(seg.type);
 
-  const listKey = getActiveListKey();
-  const list = state.sections[state.activeSectionIdx][listKey];
-  if (formState.editingIdx !== null) {
-    list[formState.editingIdx] = seg;
-    formState.editingIdx = null;
-  } else if (formState.insertAfterIdx !== null) {
-    list.splice(formState.insertAfterIdx + 1, 0, seg);
-    formState.insertAfterIdx = null;
+  const list = state.sections[state.activeSectionIdx][state.activeSide];
+
+  if (formState.dualParentIdx !== null) {
+    const parentSeg = list[formState.dualParentIdx];
+    if (!parentSeg) return;
+    if (!Array.isArray(parentSeg.dualBranches)) parentSeg.dualBranches = [];
+    if (formState.dualEditingIdx !== null) {
+      parentSeg.dualBranches[formState.dualEditingIdx] = seg;
+      formState.dualEditingIdx = null;
+    } else if (formState.dualInsertAfterIdx !== null) {
+      parentSeg.dualBranches.splice(formState.dualInsertAfterIdx + 1, 0, seg);
+      formState.dualInsertAfterIdx = null;
+    } else {
+      parentSeg.dualBranches.push(seg);
+    }
   } else {
-    list.push(seg);
+    seg.dualBranches = [];
+    if (formState.editingIdx !== null) {
+      seg.dualBranches = list[formState.editingIdx].dualBranches || [];
+      list[formState.editingIdx] = seg;
+      formState.editingIdx = null;
+    } else if (formState.insertAfterIdx !== null) {
+      list.splice(formState.insertAfterIdx + 1, 0, seg);
+      formState.insertAfterIdx = null;
+    } else {
+      list.push(seg);
+    }
   }
+
   formState.dxStr = '';
   formState.dyStr = 'L';
   formState.hypLStr = '';
@@ -1796,15 +1885,40 @@ function commitSegment() {
   document.getElementById('inputTypeHyp').value = '';
   resetView();
   renderAll();
-  const itemList = document.getElementById('itemList');
-  itemList.scrollTop = itemList.scrollHeight;
+  if (formState.dualParentIdx === null) {
+    const itemList = document.getElementById('itemList');
+    itemList.scrollTop = itemList.scrollHeight;
+  }
+}
+
+// 区間カードの「二重」ボタンタップ時（その区間の始点から二重断面を入力）
+function startDualFromSegment(parentIdx) {
+  const seg = state.sections[state.activeSectionIdx][state.activeSide][parentIdx];
+  if (!seg) return;
+  formState.dockOpen = true;
+  formState.dualParentIdx = parentIdx;
+  formState.dualEditingIdx = null;
+  formState.dualInsertAfterIdx = null;
+  formState.editingIdx = null;
+  formState.insertAfterIdx = null;
+  formState.dxStr = '';
+  formState.dyStr = 'L';
+  formState.hypLStr = '';
+  formState.hypSubStr = '';
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
+  formState.overwritePending = true;
+  document.getElementById('inputType').value = seg.type || '';
+  document.getElementById('inputTypeHyp').value = seg.type || '';
+  renderAll();
 }
 
 function startEditSegment(idx) {
-  const listKey = getActiveListKey();
-  const seg = state.sections[state.activeSectionIdx][listKey][idx];
+  const seg = state.sections[state.activeSectionIdx][state.activeSide][idx];
   formState.dockOpen = true;
   formState.calcMode = 'normal';
+  formState.dualParentIdx = null;
+  formState.dualEditingIdx = null;
+  formState.dualInsertAfterIdx = null;
   formState.editingIdx = idx;
   formState.insertAfterIdx = null;
   formState.dxStr = String(seg.dx);
@@ -1816,10 +1930,49 @@ function startEditSegment(idx) {
   renderAll();
 }
 
+function startEditDualSegment(parentIdx, dualIdx) {
+  const parentSeg = state.sections[state.activeSectionIdx][state.activeSide][parentIdx];
+  const dSeg = parentSeg?.dualBranches?.[dualIdx];
+  if (!dSeg) return;
+  formState.dockOpen = true;
+  formState.calcMode = 'normal';
+  formState.dualParentIdx = parentIdx;
+  formState.dualEditingIdx = dualIdx;
+  formState.dualInsertAfterIdx = null;
+  formState.editingIdx = null;
+  formState.insertAfterIdx = null;
+  formState.dxStr = String(dSeg.dx);
+  formState.dyStr = dSeg.dyType === 'L' ? 'L' : `${dSeg.dyType}${dSeg.dyVal}`;
+  formState.focus = 'dx';
+  formState.overwritePending = true;
+  document.getElementById('inputType').value = dSeg.type;
+  document.getElementById('inputTypeHyp').value = dSeg.type;
+  renderAll();
+}
+
 function setInsertAfter(idx) {
   formState.dockOpen = true;
+  formState.dualParentIdx = null;
+  formState.dualEditingIdx = null;
+  formState.dualInsertAfterIdx = null;
   formState.insertAfterIdx = (formState.insertAfterIdx === idx) ? null : idx;
   formState.editingIdx = null;
+  formState.dxStr = '';
+  formState.dyStr = 'L';
+  formState.hypLStr = '';
+  formState.hypSubStr = '';
+  formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
+  formState.overwritePending = true;
+  renderAll();
+}
+
+function setDualInsertAfter(parentIdx, dualIdx) {
+  formState.dockOpen = true;
+  formState.dualParentIdx = parentIdx;
+  formState.dualInsertAfterIdx = (formState.dualParentIdx === parentIdx && formState.dualInsertAfterIdx === dualIdx) ? null : dualIdx;
+  formState.dualEditingIdx = null;
+  formState.editingIdx = null;
+  formState.insertAfterIdx = null;
   formState.dxStr = '';
   formState.dyStr = 'L';
   formState.hypLStr = '';
@@ -1832,6 +1985,9 @@ function setInsertAfter(idx) {
 function cancelEdit() {
   formState.editingIdx = null;
   formState.insertAfterIdx = null;
+  formState.dualParentIdx = null;
+  formState.dualEditingIdx = null;
+  formState.dualInsertAfterIdx = null;
   formState.dxStr = '';
   formState.dyStr = 'L';
   formState.hypLStr = '';
@@ -1844,8 +2000,7 @@ function cancelEdit() {
 }
 
 function moveSeg(idx, delta) {
-  const listKey = getActiveListKey();
-  const list = state.sections[state.activeSectionIdx][listKey];
+  const list = state.sections[state.activeSectionIdx][state.activeSide];
   const target = idx + delta;
   if (target < 0 || target >= list.length) return;
   [list[idx], list[target]] = [list[target], list[idx]];
@@ -1855,10 +2010,31 @@ function moveSeg(idx, delta) {
 }
 
 function removeSeg(idx) {
-  const listKey = getActiveListKey();
-  const list = state.sections[state.activeSectionIdx][listKey];
+  const list = state.sections[state.activeSectionIdx][state.activeSide];
   list.splice(idx, 1);
   cancelEdit();
+  resetView();
+  renderAll();
+}
+
+function moveDualSeg(parentIdx, dualIdx, delta) {
+  const branches = state.sections[state.activeSectionIdx][state.activeSide][parentIdx]?.dualBranches;
+  if (!branches) return;
+  const target = dualIdx + delta;
+  if (target < 0 || target >= branches.length) return;
+  [branches[dualIdx], branches[target]] = [branches[target], branches[dualIdx]];
+  formState.dualEditingIdx = null;
+  formState.dualInsertAfterIdx = null;
+  resetView();
+  renderAll();
+}
+
+function removeDualSeg(parentIdx, dualIdx) {
+  const branches = state.sections[state.activeSectionIdx][state.activeSide][parentIdx]?.dualBranches;
+  if (!branches) return;
+  branches.splice(dualIdx, 1);
+  formState.dualEditingIdx = null;
+  formState.dualInsertAfterIdx = null;
   resetView();
   renderAll();
 }
@@ -1889,12 +2065,7 @@ function importJSON(e) {
         const def = createDefaultState();
         state = Object.assign(def, parsed);
         state.options = Object.assign(def.options, parsed.options || {});
-        state.sections.forEach(sec => {
-          sec.road = sec.road || [];
-          sec.roadSub = sec.roadSub || [];
-          sec.private = sec.private || [];
-          sec.privateSub = sec.privateSub || [];
-        });
+        state.sections.forEach(sec => normalizeSectionSegments(sec));
         state.layers = state.layers.filter(l => l.key !== 'structure');
         state.activeSectionIdx = 0;
         applyOptionsToUI();
@@ -2157,7 +2328,6 @@ function buildDXFContent() {
       for (const l of geo.surfaceLines) {
         pushLine(layerMap.surface.safeName, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY);
       }
-      // 下層（二重断面）は破線・緑(ACI 3)で出力
       for (const l of geo.subSurfaceLines) {
         pushLine(layerMap.surface.safeName, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY, 'DASHED', 3);
       }
