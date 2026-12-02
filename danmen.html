@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.21</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.22</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -38,10 +38,10 @@
   }
   .brand { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
   .badge { font-size: 10px; background: #0369a1; border: 1px solid var(--accent); padding: 1px 4px; border-radius: 4px; }
-  .header-actions { display: flex; gap: 3px; flex-wrap: nowrap; }
+  .header-actions { display: flex; gap: 4px; flex-wrap: nowrap; }
   button {
     background: var(--btn-bg); color: var(--text); border: 1px solid var(--border);
-    border-radius: 5px; padding: 5px 6px; font-size: 11px; font-weight: 600;
+    border-radius: 5px; padding: 5px 7px; font-size: 11px; font-weight: 600;
     cursor: pointer; touch-action: manipulation; white-space: nowrap;
   }
   button:active { transform: scale(0.97); }
@@ -301,21 +301,20 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.21</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.22</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()" title="JSON保存">保存</button>
       <button onclick="document.getElementById('jsonFile').click()" title="JSON読込">読込</button>
       <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)">
-      <button class="success" onclick="shareDXF()" title="DXFファイルをメール・ドライブ等で共有">共有</button>
-      <button class="primary" onclick="openDxfModal()" title="DXF詳細設定・ダウンロード">DXF</button>
+      <button class="primary" onclick="openDxfModal()" title="DXF出力・メール共有">DXF</button>
     </div>
   </header>
 
   <div class="project-bar">
     <label for="projectNameInput">現場名</label>
     <input type="text" id="projectNameInput" placeholder="例: 姶良市〇〇町（メール件名・DXF名に反映）" oninput="onProjectNameChange(this.value)">
-    <span class="enc-tag" id="encQuickBadge" onclick="openDxfModal()" title="タップでDXF設定を開く">SJIS</span>
+    <span class="enc-tag" id="encQuickBadge" onclick="openDxfModal()" title="タップでDXF出力・共有メニューを開く">SJIS</span>
   </div>
 
   <div class="section-bar" id="sectionBar"></div>
@@ -420,11 +419,11 @@
   </div>
 </div>
 
-<!-- DXF Export Modal -->
+<!-- DXF Export & Share Modal -->
 <div class="modal-backdrop" id="dxfModal">
   <div class="modal">
     <div class="modal-head">
-      <span id="dxfModalTitle">DXF図面エクスポート設定</span>
+      <span id="dxfModalTitle">DXF出力・共有設定</span>
       <button onclick="closeModal('dxfModal')">✕</button>
     </div>
     <div class="modal-body">
@@ -462,8 +461,8 @@
     </div>
     <div class="modal-foot">
       <button onclick="closeModal('dxfModal')">閉じる</button>
-      <button class="primary" onclick="shareDXF()">共有(メール等)</button>
-      <button class="success" onclick="downloadDXF()">DXFダウンロード</button>
+      <button class="primary" onclick="shareDXF()">メール等で共有</button>
+      <button class="success" onclick="downloadDXF()">DXF保存</button>
     </div>
   </div>
 </div>
@@ -519,7 +518,7 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v121';
+const STORAGE_KEY = 'road_boundary_section_state_v122';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -588,8 +587,8 @@ function createDefaultState() {
 let state = (function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-      || localStorage.getItem('road_boundary_section_state_v120')
-      || localStorage.getItem('road_boundary_section_state_v119');
+      || localStorage.getItem('road_boundary_section_state_v121')
+      || localStorage.getItem('road_boundary_section_state_v120');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
@@ -2207,7 +2206,7 @@ function importJSON(e) {
 }
 
 // ==========================================
-// 7. DXF出力＆共有（メール送信等 Web Share API）
+// 7. DXF出力＆共有（[DXF]メニュー内に一本化・Android Chrome対応）
 // ==========================================
 function sanitizeLayerName(name, fallback) {
   const cleaned = String(name || '').replace(/[<>\\\/":;?*|,=\s]/g, '_').replace(/^_+|_+$/g, '');
@@ -2244,7 +2243,7 @@ function renderLayerSettings() {
 
 function openDxfModal() {
   applyOptionsToUI();
-  document.getElementById('dxfModalTitle').textContent = `DXF図面エクスポート設定（全${state.sections.length}断面）`;
+  document.getElementById('dxfModalTitle').textContent = `DXF出力・共有（全${state.sections.length}断面）`;
   renderLayerSettings();
   document.getElementById('dxfModal').classList.add('open');
 }
@@ -2555,7 +2554,7 @@ function downloadDXF() {
   triggerBlobDownload(bytes, fname);
 }
 
-function buildShareSummaryText() {
+function buildShareSummaryText(renamedToTxt = false) {
   const proj = (state.projectName || '').trim();
   const lines = [];
   if (proj) lines.push(`現場名: ${proj}`);
@@ -2565,6 +2564,10 @@ function buildShareSummaryText() {
     const pSum = (sec.private || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
     lines.push(`・${sec.name}: 道路側 ${fmtDimVal(rSum)}m / 申請地側 ${fmtDimVal(pSum)}m`);
   });
+  if (renamedToTxt) {
+    lines.push('');
+    lines.push('※スマホのブラウザ制限によりファイル名末尾に「.txt」を付けて添付しています。パソコンに保存後、末尾の「.txt」を削除して（.dxf にして）CADで開いてください。');
+  }
   return lines.join('\n');
 }
 
@@ -2572,15 +2575,25 @@ function createShareableDxfFile(bytes, fname) {
   if (typeof File === 'undefined' || typeof navigator === 'undefined' || !navigator.canShare) {
     return null;
   }
-  const mimeCandidates = ['application/dxf', 'application/octet-stream', 'text/plain'];
-  for (const mime of mimeCandidates) {
+  // 1. そのまま .dxf で共有可能か判定（iOS Safari 等）
+  const dxfMimes = ['application/dxf', 'text/plain', 'application/octet-stream'];
+  for (const mime of dxfMimes) {
     try {
       const f = new File([bytes], fname, { type: mime });
       if (navigator.canShare({ files: [f] })) {
-        return f;
+        return { file: f, renamedToTxt: false };
       }
     } catch (e) {}
   }
+  // 2. Android Chrome 等は .dxf 拡張子をセキュリティ制限で弾くため、許可されている .txt を付与して添付可能にする
+  try {
+    const txtName = `${fname}.txt`;
+    const fTxt = new File([bytes], txtName, { type: 'text/plain' });
+    if (navigator.canShare({ files: [fTxt] })) {
+      return { file: fTxt, renamedToTxt: true };
+    }
+  } catch (e) {}
+
   return null;
 }
 
@@ -2588,16 +2601,16 @@ async function shareDXF() {
   const { fname, bytes } = getDxfPayload();
   const proj = (state.projectName || '').trim();
   const shareTitle = proj ? `【道路境界断面図】${proj}` : `道路境界断面図（${state.sections.length}断面）`;
-  const shareText = buildShareSummaryText();
 
-  const shareFile = createShareableDxfFile(bytes, fname);
-  if (shareFile && navigator.share) {
+  const shareResult = createShareableDxfFile(bytes, fname);
+  if (shareResult && navigator.share) {
+    const shareText = buildShareSummaryText(shareResult.renamedToTxt);
     try {
-      const fullPayload = { files: [shareFile], title: shareTitle, text: shareText };
+      const fullPayload = { files: [shareResult.file], title: shareTitle, text: shareText };
       if (navigator.canShare(fullPayload)) {
         await navigator.share(fullPayload);
       } else {
-        await navigator.share({ files: [shareFile] });
+        await navigator.share({ files: [shareResult.file] });
       }
       return;
     } catch (err) {
