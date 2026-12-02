@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.25</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.26</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -315,7 +315,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.25</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.26</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()" title="JSON保存">保存</button>
@@ -546,7 +546,7 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v125';
+const STORAGE_KEY = 'road_boundary_section_state_v126';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -617,9 +617,9 @@ function createDefaultState() {
 let state = (function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v125')
       || localStorage.getItem('road_boundary_section_state_v124')
-      || localStorage.getItem('road_boundary_section_state_v123')
-      || localStorage.getItem('road_boundary_section_state_v122');
+      || localStorage.getItem('road_boundary_section_state_v123');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
@@ -2602,9 +2602,25 @@ function buildDXFContent() {
   return lines.join('\r\n') + '\r\n';
 }
 
-// --- 7B. SXF (.sfc / SCADEC Level 2 Feature Mode / mm単位) 生成 ---
-function escapeSfcString(str) {
-  return String(str || '').replace(/[\r\n]+/g, ' ').replace(/'/g, "''");
+// --- 7B. SXF (.sfc / SCADEC_API_Ver3.30$$2.0 / Wingneo INFINITY 準拠 / mm単位) 生成 ---
+function escapeSfcText(str) {
+  return String(str || '').replace(/[\r\n]+/g, ' ').replace(/\\/g, '').replace(/'/g, '');
+}
+
+// STEP HEADER の FILE_NAME 用（非ASCII文字を \X2\XXXX\X0\ へ変換）
+function encodeStepHeaderFileName(str) {
+  let out = '';
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    if (code >= 0x20 && code <= 0x7E && str[i] !== "'") {
+      out += str[i];
+    } else if (str[i] === "'") {
+      out += "''";
+    } else {
+      out += `\\X2\\${code.toString(16).toUpperCase().padStart(4, '0')}\\X0\\`;
+    }
+  }
+  return out;
 }
 
 function getSxfColorCodeByAci(aci) {
@@ -2626,88 +2642,73 @@ function buildSFCContent(fileName) {
     return id;
   };
 
-  const sxfFeatures = [];
+  const sxfBlocks = [];
+  // Wingneo INFINITY 固有書式：/*SXF ～ SXF*/、小文字フィーチャ名、末尾セミコロンなし
   const pushFeature = (expr) => {
     const id = allocId();
-    sxfFeatures.push(`/*SXF\r\n#${id} = ${expr};\r\n*/`);
+    sxfBlocks.push(`/*SXF\r\n#${id} = ${expr}\r\nSXF*/`);
     return id;
   };
 
-  // 1. レイヤテーブル（1始まりの連番コード）
+  // 1. 既定義線種テーブル（1='continuous', 2='dashed', 3='long dashed dotted'）
+  pushFeature("pre_defined_font_feature(\\'continuous\\')");
+  pushFeature("pre_defined_font_feature(\\'dashed\\')");
+  pushFeature("pre_defined_font_feature(\\'long dashed dotted\\')");
+  const LTYPE_CODE = {
+    CONTINUOUS: '1',
+    DASHED: '2',
+    CENTER: '3'
+  };
+
+  // 2. 線幅テーブル（1='0.130000' 細線, 2='0.250000' 主線）
+  pushFeature("width_feature('0.130000')");
+  pushFeature("width_feature('0.250000')");
+  const WIDTH_THIN = '1';
+  const WIDTH_MAIN = '2';
+
+  // 3. 文字フォントテーブル（1='ＭＳ ゴシック'）
+  pushFeature("text_font_feature(\\'ＭＳ ゴシック\\')");
+  const TEXT_FONT_CODE = '1';
+
+  // 4. レイヤ割り当て準備（1始まりの整数文字列）
   const layerMap = {};
-  let nextLayerCode = 1;
+  const enabledLayerDefs = [];
   state.layers.forEach((l, idx) => {
     const safeName = sanitizeLayerName(l.name, `LAYER_${idx + 1}`);
-    const colCode = getSxfColorCodeByAci(l.color);
-    let lyCode = 0;
+    const colCode = String(getSxfColorCodeByAci(l.color));
+    let lyCode = '0';
     if (l.enabled) {
-      lyCode = nextLayerCode++;
-      pushFeature(`LAYER_FEATURE('${escapeSfcString(safeName)}',1)`);
+      lyCode = String(enabledLayerDefs.length + 1);
+      enabledLayerDefs.push({ safeName });
     }
     layerMap[l.key] = { ...l, safeName, lyCode, colCode };
   });
-  if (nextLayerCode === 1) {
-    pushFeature("LAYER_FEATURE('0',1)");
+  if (enabledLayerDefs.length === 0) {
+    enabledLayerDefs.push({ safeName: '0' });
   }
 
-  // 2. 既定義色テーブル（JACIC SXF 標準16色：コード 1〜16 と完全一致）
-  const SXF_STD_COLOURS = [
-    'black', 'red', 'green', 'blue', 'yellow', 'magenta', 'cyan', 'white',
-    'deeppink', 'brown', 'orange', 'lightgreen', 'lightblue', 'lavender', 'lightgray', 'darkgray'
-  ];
-  for (const cname of SXF_STD_COLOURS) {
-    pushFeature(`PRE_DEFINED_COLOUR_FEATURE('${cname}')`);
-  }
-
-  // 3. 既定義線種テーブル（JACIC SXF 標準16線種：コード 1〜16 と完全一致）
-  const SXF_STD_FONTS = [
-    'continuous', 'dashed', 'dashed spaced', 'long dashed dotted',
-    'long dashed double-dotted', 'long dashed triplicate-dotted', 'dotted', 'chain',
-    'chain double dash', 'dashed dotted', 'double-dashed dotted', 'dashed double-dotted',
-    'double-dashed double-dotted', 'dashed triplicate-dotted', 'double-dashed triplicate-dotted', 'border'
-  ];
-  for (const fname of SXF_STD_FONTS) {
-    pushFeature(`PRE_DEFINED_FONT_FEATURE('${fname}')`);
-  }
-  const LTYPE_CODE = {
-    CONTINUOUS: 1,
-    DASHED: 2,
-    CENTER: 4
-  };
-
-  // 4. 線幅テーブル（JIS標準9線幅：コード 1〜9 と完全一致）
-  const SXF_STD_WIDTHS = ['0.13', '0.18', '0.25', '0.35', '0.50', '0.70', '1.00', '1.40', '2.00'];
-  for (const wval of SXF_STD_WIDTHS) {
-    pushFeature(`WIDTH_FEATURE(${wval})`);
-  }
-  const WIDTH_THIN = 1; // 0.13mm
-  const WIDTH_MAIN = 3; // 0.25mm
-
-  // 5. 文字フォントテーブル（コード 1）
-  pushFeature("TEXT_FONT_FEATURE('MS Gothic')");
-  const TEXT_FONT_CODE = 1;
-
-  // 6. 図形要素の生成（属性参照は必ず 1始まりの整数コード、座標は m → mm 変換）
+  // 5. 図形要素の生成（数値引数は '...', 文字列引数は \'...\'）
   const addSfcLine = (layerInfo, x1, y1, x2, y2, ltype = 'CONTINUOUS', overrideColorCode = null, isThin = false) => {
-    if (!layerInfo || !layerInfo.enabled || layerInfo.lyCode <= 0) return;
+    if (!layerInfo || !layerInfo.enabled || layerInfo.lyCode === '0') return;
     if (Math.hypot(x2 - x1, y2 - y1) < 1e-6) return;
-    const cCode = overrideColorCode || layerInfo.colCode;
-    const fCode = LTYPE_CODE[ltype] || 1;
+    const cCode = overrideColorCode ? String(overrideColorCode) : layerInfo.colCode;
+    const fCode = LTYPE_CODE[ltype] || '1';
     const wCode = isThin ? WIDTH_THIN : WIDTH_MAIN;
     pushFeature(
-      `LINE_FEATURE(${layerInfo.lyCode},${cCode},${fCode},${wCode},${(x1 * MM).toFixed(3)},${(y1 * MM).toFixed(3)},${(x2 * MM).toFixed(3)},${(y2 * MM).toFixed(3)})`
+      `line_feature('${layerInfo.lyCode}','${cCode}','${fCode}','${wCode}','${(x1 * MM).toFixed(6)}','${(y1 * MM).toFixed(6)}','${(x2 * MM).toFixed(6)}','${(y2 * MM).toFixed(6)}')`
     );
   };
 
-  // b_pnt: 1=左下, 2=中下, 5=中央 / direct: 1=横書き
-  const addSfcText = (layerInfo, x, y, hMeters, text, bPnt = 2, rotDeg = 0, overrideColorCode = null) => {
-    if (!layerInfo || !layerInfo.enabled || layerInfo.lyCode <= 0) return;
-    const cleanText = String(text || '').trim();
+  // b_pnt: '1'=左下, '2'=中下, '5'=中央 / direct: '1'=横書き
+  const addSfcText = (layerInfo, x, y, hMeters, text, bPnt = '2', rotDeg = 0, overrideColorCode = null) => {
+    if (!layerInfo || !layerInfo.enabled || layerInfo.lyCode === '0') return;
+    const cleanText = escapeSfcText(text);
     if (!cleanText) return;
-    const cCode = overrideColorCode || layerInfo.colCode;
-    const hMm = (hMeters * MM).toFixed(3);
+    const cCode = overrideColorCode ? String(overrideColorCode) : layerInfo.colCode;
+    const hMm = (hMeters * MM).toFixed(6);
+    const wMm = (hMeters * MM * 0.5).toFixed(6);
     pushFeature(
-      `TEXT_STRING_FEATURE(${layerInfo.lyCode},${cCode},${TEXT_FONT_CODE},'${escapeSfcString(cleanText)}',${(x * MM).toFixed(3)},${(y * MM).toFixed(3)},${hMm},${hMm},0.0,${rotDeg.toFixed(1)},0.0,${bPnt},1)`
+      `text_string_feature('${layerInfo.lyCode}','${cCode}','${TEXT_FONT_CODE}',\\'${cleanText}\\','${(x * MM).toFixed(6)}','${(y * MM).toFixed(6)}','${hMm}','${wMm}','0.000000','${rotDeg.toFixed(14)}','0.00000000000000','${bPnt}','1')`
     );
   };
 
@@ -2722,7 +2723,7 @@ function buildSFCContent(fileName) {
     const t = arrowSz * 0.45;
     addSfcLine(layerInfo, x1 - t, dimY - t, x1 + t, dimY + t, 'CONTINUOUS', null, false);
     addSfcLine(layerInfo, x2 - t, dimY - t, x2 + t, dimY + t, 'CONTINUOUS', null, false);
-    addSfcText(layerInfo, midX, dimY + txtH * 0.22, txtH, label, 2, 0);
+    addSfcText(layerInfo, midX, dimY + txtH * 0.22, txtH, label, '2', 0);
   };
 
   const addSfcVerticalDim = (layerInfo, x, y1, y2, dimX, val) => {
@@ -2738,7 +2739,7 @@ function buildSFCContent(fileName) {
     addSfcLine(layerInfo, dimX - t, y1 - t, dimX + t, y1 + t, 'CONTINUOUS', null, false);
     addSfcLine(layerInfo, dimX - t, y2 - t, dimX + t, y2 + t, 'CONTINUOUS', null, false);
     const tx = dimX - txtH * 0.65;
-    addSfcText(layerInfo, tx, midY, txtH, label, 5, 90);
+    addSfcText(layerInfo, tx, midY, txtH, label, '5', 90);
   };
 
   let cursorTopY = 0;
@@ -2761,15 +2762,15 @@ function buildSFCContent(fileName) {
     }
     globalBotY = geo.bounds.minY + offsetY;
 
-    // 断面名タイトル（左下基準 b_pnt=1）
-    addSfcText(layerMap.text, geo.bounds.minX + 0.25, geo.bounds.maxY + offsetY - 0.12, txtH * 1.25, sec.name, 1, 0);
+    // 断面名タイトル（左下基準 b_pnt='1'）
+    addSfcText(layerMap.text, geo.bounds.minX + 0.25, geo.bounds.maxY + offsetY - 0.12, txtH * 1.25, sec.name, '1', 0);
 
-    // 断面折れ線（主線＋二重断面破線[緑=3]）
+    // 断面折れ線（主線＋二重断面破線[緑='3']）
     for (const l of geo.surfaceLines) {
       addSfcLine(layerMap.surface, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY, 'CONTINUOUS', null, false);
     }
     for (const l of geo.subSurfaceLines) {
-      addSfcLine(layerMap.surface, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY, 'DASHED', 3, false);
+      addSfcLine(layerMap.surface, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY, 'DASHED', '3', false);
     }
 
     // 水平・垂直寸法
@@ -2785,15 +2786,15 @@ function buildSFCContent(fileName) {
       addSfcLine(layerMap.text, dv.x, dv.yTop + offsetY, dv.x, dv.yBot + offsetY, 'DASHED', null, true);
     }
     for (const lb of geo.labels) {
-      addSfcText(layerMap.text, lb.x, lb.y + offsetY, txtH, lb.text, 2, 0);
+      addSfcText(layerMap.text, lb.x, lb.y + offsetY, txtH, lb.text, '2', 0);
     }
 
     cursorTopY = geo.bounds.minY + offsetY - 1.15;
   });
 
-  // 官民境界基準線（X=0 一点鎖線・赤=2）
+  // 官民境界基準線（X=0 一点鎖線・赤='2'）
   if (outBoundary && state.sections.length > 0) {
-    addSfcLine(layerMap.surface, 0, globalBotY, 0, globalTopY, 'CENTER', 2, true);
+    addSfcLine(layerMap.surface, 0, globalBotY, 0, globalTopY, 'CENTER', '2', true);
   }
 
   // 上部見出し文字
@@ -2801,29 +2802,43 @@ function buildSFCContent(fileName) {
     const headerY = globalTopY + txtH * 0.8;
     const leftLabel = state.flipped ? '申請地側' : '道路側';
     const rightLabel = state.flipped ? '道路側' : '申請地側';
-    addSfcText(layerMap.text, 0, headerY, txtH * 1.15, '官民境界', 2, 0, 2);
+    addSfcText(layerMap.text, 0, headerY, txtH * 1.15, '官民境界', '2', 0, '2');
     if (globalMinX < -0.3) {
-      addSfcText(layerMap.text, globalMinX * 0.55, headerY, txtH * 1.1, leftLabel, 2, 0);
+      addSfcText(layerMap.text, globalMinX * 0.55, headerY, txtH * 1.1, leftLabel, '2', 0);
     }
     if (globalMaxX > 0.3) {
-      addSfcText(layerMap.text, globalMaxX * 0.55, headerY, txtH * 1.1, rightLabel, 2, 0);
+      addSfcText(layerMap.text, globalMaxX * 0.55, headerY, txtH * 1.1, rightLabel, '2', 0);
     }
   }
 
-  // 7. 図面要素（A3横=3,1 / x,yは整数0,0）
-  const sheetTitle = escapeSfcString((state.projectName || '').trim() || '道路境界断面図');
-  pushFeature(`DRAWING_SHEET_FEATURE('${sheetTitle}',3,1,0,0)`);
+  // 6. 図面要素（A3横='3','1','420','297'）
+  const sheetTitle = escapeSfcText((state.projectName || '').trim() || '道路境界断面図');
+  pushFeature(`drawing_sheet_feature(\\'${sheetTitle}\\','3','1','420','297')`);
+
+  // 7. レイヤ要素（Wingneo INFINITY 出力順に合わせて末尾に配置）
+  for (const ly of enabledLayerDefs) {
+    pushFeature(`layer_feature(\\'${escapeSfcText(ly.safeName)}\\','1')`);
+  }
 
   const nowIso = new Date().toISOString().slice(0, 19);
+  const encodedFileName = encodeStepHeaderFileName(fileName);
   const headerLines = [
     'ISO-10303-21;',
     'HEADER;',
-    "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),'2;1');",
-    `FILE_NAME('${escapeSfcString(fileName)}','${nowIso}',(''),(''),'SCADEC_API_Ver3.30','RoadBoundarySection_v1.25','');`,
+    "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),",
+    "        '2;1');",
+    `FILE_NAME('${encodedFileName}',`,
+    `        '${nowIso}',`,
+    "        (''),",
+    "        (''),",
+    "        'SCADEC_API_Ver3.30$$2.0',",
+    "        'RoadBoundarySection_v1.26',",
+    "        '');",
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));",
     'ENDSEC;',
     'DATA;',
-    ...sxfFeatures,
+    '',
+    sxfBlocks.join('\r\n\r\n'),
     'ENDSEC;',
     'END-ISO-10303-21;'
   ];
