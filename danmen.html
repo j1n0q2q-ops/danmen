@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.28</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.29</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -315,7 +315,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.28</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.29</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()" title="JSON保存">保存</button>
@@ -482,7 +482,7 @@
       </label>
       <label class="chk">
         <input type="checkbox" id="optBoundaryLine" checked onchange="syncOptionsFromUI();">
-        官民境界位置（X=0）に一点鎖線の基準補助線を出力する
+        官民境界位置（X=0）に基準補助線を出力する
       </label>
       <div style="font-size:11px; font-weight:700; margin-top:2px;">レイヤ名・出力ON/OFF・カラー選択</div>
       <div id="layerSettings" style="display:flex; flex-direction:column; gap:6px;"></div>
@@ -546,7 +546,7 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v128';
+const STORAGE_KEY = 'road_boundary_section_state_v129';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -618,6 +618,7 @@ function createDefaultState() {
 let state = (function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v128')
       || localStorage.getItem('road_boundary_section_state_v127')
       || localStorage.getItem('road_boundary_section_state_v126')
       || localStorage.getItem('road_boundary_section_state_v125')
@@ -2659,22 +2660,21 @@ function buildSFCContent(fileName) {
   const SXF_COLOR_RED = '18';
   const SXF_COLOR_GREEN = '20';
 
-  // 2. 既定義線種テーブル（1='continuous', 2='dashed', 3='long dashed dotted'）
+  // 2. 既定義線種テーブル（1='continuous', 2='dashed'）
   pushFeature("pre_defined_font_feature(\\'continuous\\')");
   pushFeature("pre_defined_font_feature(\\'dashed\\')");
-  pushFeature("pre_defined_font_feature(\\'long dashed dotted\\')");
   const LTYPE_CODE = {
     CONTINUOUS: '1',
     DASHED: '2',
-    CENTER: '3'
+    CENTER: '2'
   };
 
-  // 3. ユーザ定義線幅テーブル（SXFでは 1〜10 が既定義線幅、11以降が width_feature の登録順）
-  // '11'=0.13mm(細線), '12'=0.25mm(主線)
+  // 3. ユーザ定義線幅テーブル（SCADEC APIでは 1〜16 が既定義枠、17以降が width_feature の登録順）
+  // '17'=0.13mm(細線), '18'=0.25mm(主線)
   pushFeature("width_feature('0.130000')");
   pushFeature("width_feature('0.250000')");
-  const WIDTH_THIN = '11';
-  const WIDTH_MAIN = '12';
+  const WIDTH_THIN = '17';
+  const WIDTH_MAIN = '18';
 
   // 4. 文字フォントテーブル（1='ＭＳ ゴシック'）
   pushFeature("text_font_feature(\\'ＭＳ ゴシック\\')");
@@ -2801,7 +2801,7 @@ function buildSFCContent(fileName) {
     cursorTopY = geo.bounds.minY + offsetY - 1.15;
   });
 
-  // 官民境界基準線（X=0 一点鎖線・赤='18'）
+  // 官民境界基準線（X=0 破線・赤='18'）
   if (outBoundary && state.sections.length > 0) {
     addSfcLine(layerMap.surface, 0, globalBotY, 0, globalTopY, 'CENTER', SXF_COLOR_RED, true);
   }
@@ -2841,7 +2841,7 @@ function buildSFCContent(fileName) {
     "        (''),",
     "        (''),",
     "        'SCADEC_API_Ver3.30$$2.0',",
-    "        'RoadBoundarySection_v1.28',",
+    "        'RoadBoundarySection_v1.29',",
     "        '');",
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));",
     'ENDSEC;',
