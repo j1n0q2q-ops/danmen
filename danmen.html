@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.27</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.28</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -315,7 +315,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.27</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.28</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()" title="JSON保存">保存</button>
@@ -546,7 +546,7 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v127';
+const STORAGE_KEY = 'road_boundary_section_state_v128';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -618,6 +618,7 @@ function createDefaultState() {
 let state = (function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v127')
       || localStorage.getItem('road_boundary_section_state_v126')
       || localStorage.getItem('road_boundary_section_state_v125')
       || localStorage.getItem('road_boundary_section_state_v124');
@@ -2668,11 +2669,12 @@ function buildSFCContent(fileName) {
     CENTER: '3'
   };
 
-  // 3. 線幅テーブル（1='0.130000' 細線, 2='0.250000' 主線）
+  // 3. ユーザ定義線幅テーブル（SXFでは 1〜10 が既定義線幅、11以降が width_feature の登録順）
+  // '11'=0.13mm(細線), '12'=0.25mm(主線)
   pushFeature("width_feature('0.130000')");
   pushFeature("width_feature('0.250000')");
-  const WIDTH_THIN = '1';
-  const WIDTH_MAIN = '2';
+  const WIDTH_THIN = '11';
+  const WIDTH_MAIN = '12';
 
   // 4. 文字フォントテーブル（1='ＭＳ ゴシック'）
   pushFeature("text_font_feature(\\'ＭＳ ゴシック\\')");
@@ -2839,7 +2841,7 @@ function buildSFCContent(fileName) {
     "        (''),",
     "        (''),",
     "        'SCADEC_API_Ver3.30$$2.0',",
-    "        'RoadBoundarySection_v1.27',",
+    "        'RoadBoundarySection_v1.28',",
     "        '');",
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));",
     'ENDSEC;',
