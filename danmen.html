@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.22</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.23</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -275,6 +275,20 @@
     width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
     border-radius: 5px; padding: 5px 6px; font-size: 12px;
   }
+  .format-switch {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    background: var(--bg); padding: 4px; border-radius: 7px; border: 1px solid var(--border);
+  }
+  .format-btn {
+    padding: 7px 6px; font-size: 12px; border-radius: 5px; border: 1px solid transparent;
+    background: transparent; color: var(--muted); text-align: center;
+  }
+  .format-btn.active {
+    background: var(--accent-dark); border-color: var(--accent); color: #fff;
+  }
+  .format-sub {
+    display: block; font-size: 9px; font-weight: 400; opacity: 0.9; margin-top: 1px;
+  }
   .layer-card {
     background: var(--bg); padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
     display: flex; flex-direction: column; gap: 5px;
@@ -301,20 +315,20 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.22</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.23</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()" title="JSON保存">保存</button>
       <button onclick="document.getElementById('jsonFile').click()" title="JSON読込">読込</button>
       <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)">
-      <button class="primary" onclick="openDxfModal()" title="DXF出力・メール共有">DXF</button>
+      <button class="primary" onclick="openExportModal()" title="DXF / SFC 外部出力・メール共有">DXF/SFC</button>
     </div>
   </header>
 
   <div class="project-bar">
     <label for="projectNameInput">現場名</label>
-    <input type="text" id="projectNameInput" placeholder="例: 姶良市〇〇町（メール件名・DXF名に反映）" oninput="onProjectNameChange(this.value)">
-    <span class="enc-tag" id="encQuickBadge" onclick="openDxfModal()" title="タップでDXF出力・共有メニューを開く">SJIS</span>
+    <input type="text" id="projectNameInput" placeholder="例: 姶良市〇〇町（メール件名・ファイル名に反映）" oninput="onProjectNameChange(this.value)">
+    <span class="enc-tag" id="encQuickBadge" onclick="openExportModal()" title="タップで外部出力・共有メニューを開く">DXF/SJIS</span>
   </div>
 
   <div class="section-bar" id="sectionBar"></div>
@@ -419,22 +433,36 @@
   </div>
 </div>
 
-<!-- DXF Export & Share Modal -->
-<div class="modal-backdrop" id="dxfModal">
+<!-- CAD Export & Share Modal (DXF / SFC) -->
+<div class="modal-backdrop" id="exportModal">
   <div class="modal">
     <div class="modal-head">
-      <span id="dxfModalTitle">DXF出力・共有設定</span>
-      <button onclick="closeModal('dxfModal')">✕</button>
+      <span id="exportModalTitle">外部出力・共有（全1断面）</span>
+      <button onclick="closeModal('exportModal')">✕</button>
     </div>
     <div class="modal-body">
+      <div>
+        <label style="font-size:10px; color:var(--muted); display:block; margin-bottom:4px;">出力ファイル形式</label>
+        <div class="format-switch">
+          <button type="button" class="format-btn active" id="fmtBtnDxf" onclick="setExportFormat('dxf')">
+            DXF形式 (.dxf)
+            <span class="format-sub">AutoCAD / Jw_cad / m単位</span>
+          </button>
+          <button type="button" class="format-btn" id="fmtBtnSfc" onclick="setExportFormat('sfc')">
+            SXF形式 (.sfc)
+            <span class="format-sub">CAD製図基準 / Wingneo / mm単位</span>
+          </button>
+        </div>
+      </div>
+
       <div class="form-grid">
         <div>
           <label style="font-size:10px; color:var(--muted);">ファイル名</label>
-          <input type="text" id="dxfFileName" value="道路境界断面図.dxf">
+          <input type="text" id="exportFileName" value="道路境界断面図.dxf">
         </div>
         <div>
           <label style="font-size:10px; color:var(--muted);">文字コード</label>
-          <select id="dxfEncoding" onchange="syncOptionsFromUI()">
+          <select id="exportEncoding" onchange="syncOptionsFromUI()">
             <option value="sjis" selected>Shift-JIS (国産CAD標準)</option>
             <option value="utf8">UTF-8 (AutoCAD等)</option>
           </select>
@@ -460,9 +488,9 @@
       <div id="layerSettings" style="display:flex; flex-direction:column; gap:6px;"></div>
     </div>
     <div class="modal-foot">
-      <button onclick="closeModal('dxfModal')">閉じる</button>
-      <button class="primary" onclick="shareDXF()">メール等で共有</button>
-      <button class="success" onclick="downloadDXF()">DXF保存</button>
+      <button onclick="closeModal('exportModal')">閉じる</button>
+      <button class="primary" onclick="shareCadFile()">メール等で共有</button>
+      <button class="success" id="btnDownloadCad" onclick="downloadCadFile()">DXF保存</button>
     </div>
   </div>
 </div>
@@ -518,7 +546,7 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v122';
+const STORAGE_KEY = 'road_boundary_section_state_v123';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -526,14 +554,14 @@ const DEFAULT_STRUCTURES = [
 ];
 
 const ACI_PALETTE = [
-  { aci: 7, css: '#f8fafc', name: '白/黒(7)' },
-  { aci: 1, css: '#ef4444', name: '赤(1)' },
-  { aci: 2, css: '#facc15', name: '黄(2)' },
-  { aci: 3, css: '#22c55e', name: '緑(3)' },
-  { aci: 4, css: '#38bdf8', name: 'シアン(4)' },
-  { aci: 5, css: '#3b82f6', name: '青(5)' },
-  { aci: 6, css: '#e879f9', name: 'マゼンタ(6)' },
-  { aci: 8, css: '#94a3b8', name: '灰(8)' }
+  { aci: 7, css: '#f8fafc', name: '白/黒(7)', sxf: 'black' },
+  { aci: 1, css: '#ef4444', name: '赤(1)',   sxf: 'red' },
+  { aci: 2, css: '#facc15', name: '黄(2)',   sxf: 'yellow' },
+  { aci: 3, css: '#22c55e', name: '緑(3)',   sxf: 'green' },
+  { aci: 4, css: '#38bdf8', name: 'シアン(4)', sxf: 'cyan' },
+  { aci: 5, css: '#3b82f6', name: '青(5)',   sxf: 'blue' },
+  { aci: 6, css: '#e879f9', name: 'マゼンタ(6)', sxf: 'magenta' },
+  { aci: 8, css: '#94a3b8', name: '灰(8)',   sxf: 'gray' }
 ];
 
 function createDefaultState() {
@@ -544,6 +572,7 @@ function createDefaultState() {
     flipped: false,
     recentStructures: [...DEFAULT_STRUCTURES],
     options: {
+      exportFormat: 'dxf',
       textHeight: 0.12,
       minVertDim: 0.05,
       boundaryLine: true,
@@ -587,12 +616,13 @@ function createDefaultState() {
 let state = (function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-      || localStorage.getItem('road_boundary_section_state_v121')
-      || localStorage.getItem('road_boundary_section_state_v120');
+      || localStorage.getItem('road_boundary_section_state_v122')
+      || localStorage.getItem('road_boundary_section_state_v121');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
         if (typeof parsed.projectName !== 'string') parsed.projectName = '';
+        if (!parsed.options.exportFormat) parsed.options.exportFormat = 'dxf';
         return parsed;
       }
     }
@@ -610,37 +640,75 @@ function sanitizeFileBaseName(raw) {
   return String(raw || '').trim().replace(/[\\\/:*?"<>|]/g, '_');
 }
 
-function getDefaultDxfFileName() {
+function getDefaultExportFileName(fmt = null) {
+  const f = fmt || state.options?.exportFormat || 'dxf';
+  const ext = f === 'sfc' ? '.sfc' : '.dxf';
   const proj = sanitizeFileBaseName(state.projectName);
-  return proj ? `${proj}_道路境界断面図.dxf` : '道路境界断面図.dxf';
+  return proj ? `${proj}_道路境界断面図${ext}` : `道路境界断面図${ext}`;
 }
 
 function onProjectNameChange(val) {
   state.projectName = val;
-  const dxfInput = document.getElementById('dxfFileName');
-  if (dxfInput) {
-    dxfInput.value = getDefaultDxfFileName();
+  const fileInput = document.getElementById('exportFileName');
+  if (fileInput) {
+    fileInput.value = getDefaultExportFileName();
   }
+  saveStateToLocal();
+}
+
+function setExportFormat(fmt) {
+  state.options.exportFormat = fmt === 'sfc' ? 'sfc' : 'dxf';
+  if (state.options.exportFormat === 'sfc') {
+    state.options.encoding = 'sjis';
+  }
+  const fileInput = document.getElementById('exportFileName');
+  if (fileInput) {
+    const cur = fileInput.value.trim();
+    if (cur) {
+      const base = cur.replace(/\.(dxf|sfc)$/i, '');
+      fileInput.value = `${base}.${state.options.exportFormat}`;
+    } else {
+      fileInput.value = getDefaultExportFileName();
+    }
+  }
+  applyOptionsToUI();
   saveStateToLocal();
 }
 
 function applyOptionsToUI() {
   if (!state.options) return;
+  const fmt = state.options.exportFormat || 'dxf';
+  const isSfc = fmt === 'sfc';
+
   document.getElementById('projectNameInput').value = state.projectName || '';
-  document.getElementById('dxfFileName').value = getDefaultDxfFileName();
+  document.getElementById('exportFileName').value = getDefaultExportFileName(fmt);
   document.getElementById('dxfTextHeight').value = state.options.textHeight;
   document.getElementById('optMinVertDim').value = state.options.minVertDim;
   document.getElementById('optBoundaryLine').checked = state.options.boundaryLine;
   document.getElementById('optSideLabels').checked = state.options.sideLabels !== false;
-  document.getElementById('dxfEncoding').value = state.options.encoding;
+
+  const encSelect = document.getElementById('exportEncoding');
+  if (isSfc) {
+    encSelect.value = 'sjis';
+    encSelect.disabled = true;
+  } else {
+    encSelect.disabled = false;
+    encSelect.value = state.options.encoding || 'sjis';
+  }
+
+  document.getElementById('fmtBtnDxf').classList.toggle('active', !isSfc);
+  document.getElementById('fmtBtnSfc').classList.toggle('active', isSfc);
+  document.getElementById('btnDownloadCad').textContent = isSfc ? 'SFC保存' : 'DXF保存';
+
   updateEncBadge();
 }
 
 function updateEncBadge() {
   const el = document.getElementById('encQuickBadge');
   if (!el) return;
-  const enc = state.options?.encoding || 'sjis';
-  el.textContent = enc === 'utf8' ? 'UTF-8' : 'SJIS';
+  const fmt = (state.options?.exportFormat || 'dxf').toUpperCase();
+  const enc = (state.options?.exportFormat === 'sfc') ? 'SJIS' : ((state.options?.encoding || 'sjis') === 'utf8' ? 'UTF-8' : 'SJIS');
+  el.textContent = `${fmt}/${enc}`;
 }
 
 function syncOptionsFromUI() {
@@ -648,7 +716,11 @@ function syncOptionsFromUI() {
   state.options.minVertDim = parseFloat(document.getElementById('optMinVertDim').value) ?? 0.05;
   state.options.boundaryLine = document.getElementById('optBoundaryLine').checked;
   state.options.sideLabels = document.getElementById('optSideLabels').checked;
-  state.options.encoding = document.getElementById('dxfEncoding').value;
+  if (state.options.exportFormat !== 'sfc') {
+    state.options.encoding = document.getElementById('exportEncoding').value;
+  } else {
+    state.options.encoding = 'sjis';
+  }
   updateEncBadge();
   saveStateToLocal();
 }
@@ -2192,6 +2264,7 @@ function importJSON(e) {
       if (parsed && Array.isArray(parsed.sections)) {
         state = parsed;
         if (typeof state.projectName !== 'string') state.projectName = '';
+        if (!state.options.exportFormat) state.options.exportFormat = 'dxf';
         state.activeSectionIdx = 0;
         applyOptionsToUI();
         resetView();
@@ -2206,10 +2279,10 @@ function importJSON(e) {
 }
 
 // ==========================================
-// 7. DXF出力＆共有（[DXF]メニュー内に一本化・Android Chrome対応）
+// 7. DXF & SXF(.sfc) 外部出力・共有（[DXF/SFC]メニュー内に一本化）
 // ==========================================
 function sanitizeLayerName(name, fallback) {
-  const cleaned = String(name || '').replace(/[<>\\\/":;?*|,=\s]/g, '_').replace(/^_+|_+$/g, '');
+  const cleaned = String(name || '').replace(/[<>\\\/":;?*|,=\s']/g, '_').replace(/^_+|_+$/g, '');
   return cleaned || fallback;
 }
 
@@ -2241,13 +2314,14 @@ function renderLayerSettings() {
   `).join('');
 }
 
-function openDxfModal() {
+function openExportModal() {
   applyOptionsToUI();
-  document.getElementById('dxfModalTitle').textContent = `DXF出力・共有（全${state.sections.length}断面）`;
+  document.getElementById('exportModalTitle').textContent = `外部出力・共有（全${state.sections.length}断面）`;
   renderLayerSettings();
-  document.getElementById('dxfModal').classList.add('open');
+  document.getElementById('exportModal').classList.add('open');
 }
 
+// --- 7A. DXF (AC1009 / m単位) 生成 ---
 function buildDXFContent() {
   const txtH = state.options.textHeight || 0.12;
   const outBoundary = state.options.boundaryLine;
@@ -2530,54 +2604,292 @@ function buildDXFContent() {
   return lines.join('\r\n') + '\r\n';
 }
 
-function getDxfPayload() {
-  const enc = state.options.encoding || 'sjis';
-  const inputEl = document.getElementById('dxfFileName');
-  let fname = (inputEl && inputEl.value.trim()) ? inputEl.value.trim() : getDefaultDxfFileName();
-  if (!fname.toLowerCase().endsWith('.dxf')) fname += '.dxf';
-
-  const dxfText = buildDXFContent();
-  const bytes = encodeStringBytes(dxfText, enc);
-  return { fname, bytes, enc };
+// --- 7B. SXF (.sfc / ISO 10303-21 SCADEC Ver.3.1 / mm単位) 生成 ---
+function escapeSfcString(str) {
+  return String(str || '').replace(/[\r\n]+/g, ' ').replace(/'/g, "''");
 }
 
-function triggerBlobDownload(bytes, fname) {
-  const blob = new Blob([bytes], { type: 'application/dxf' });
+function getSxfColorNameByAci(aci) {
+  const found = ACI_PALETTE.find(p => Number(p.aci) === Number(aci));
+  return found ? found.sxf : 'black';
+}
+
+function buildSFCContent(fileName) {
+  const txtH = state.options.textHeight || 0.12;
+  const outBoundary = state.options.boundaryLine;
+  const outSideLabels = state.options.sideLabels !== false;
+  const arrowSz = txtH * 0.70;
+  const MM = 1000.0; // SXF（CAD製図基準）はmm単位
+
+  let nextId = 10;
+  const allocId = () => {
+    const id = nextId;
+    nextId += 10;
+    return id;
+  };
+
+  const sxfFeatures = [];
+  const pushFeature = (id, expr) => {
+    sxfFeatures.push(`/*SXF\r\n#${id} = ${expr};\r\n*/`);
+  };
+
+  // 1. SXFバージョン定義
+  pushFeature(1, "SXF_VERSION('3.1')");
+
+  // 2. 既定義色テーブル（必要色を重複排除で登録）
+  const colorIdMap = new Map();
+  const ensureColorId = (sxfName) => {
+    if (!colorIdMap.has(sxfName)) {
+      const id = allocId();
+      colorIdMap.set(sxfName, id);
+      pushFeature(id, `PRE_DEFINED_COLOUR_FEATURE('${sxfName}')`);
+    }
+    return colorIdMap.get(sxfName);
+  };
+  ensureColorId('black');
+  ensureColorId('red');
+  ensureColorId('green');
+
+  // 3. 線種テーブル（実線・破線・一点鎖線）
+  const fontIdMap = {
+    CONTINUOUS: allocId(),
+    DASHED: allocId(),
+    CENTER: allocId()
+  };
+  pushFeature(fontIdMap.CONTINUOUS, "PRE_DEFINED_FONT_FEATURE('continuous')");
+  pushFeature(fontIdMap.DASHED, "PRE_DEFINED_FONT_FEATURE('dashed')");
+  pushFeature(fontIdMap.CENTER, "PRE_DEFINED_FONT_FEATURE('long dashed dotted')");
+
+  // 4. 線幅テーブル（主線 0.25mm / 細線 0.13mm）
+  const widthMainId = allocId();
+  const widthThinId = allocId();
+  pushFeature(widthMainId, 'WIDTH_FEATURE(0.25)');
+  pushFeature(widthThinId, 'WIDTH_FEATURE(0.13)');
+
+  // 5. 文字フォントテーブル
+  const textFontId = allocId();
+  pushFeature(textFontId, "TEXT_FONT_FEATURE('MS Gothic')");
+
+  // 6. レイヤテーブル
+  const layerMap = {};
+  state.layers.forEach((l, idx) => {
+    const safeName = sanitizeLayerName(l.name, `LAYER_${idx + 1}`);
+    const sxfColor = getSxfColorNameByAci(l.color);
+    const colId = ensureColorId(sxfColor);
+    const lyId = allocId();
+    if (l.enabled) {
+      pushFeature(lyId, `LAYER_FEATURE('${escapeSfcString(safeName)}',1)`);
+    }
+    layerMap[l.key] = { ...l, safeName, lyId, colId };
+  });
+
+  // 7. 図形要素の生成ヘルパー（座標・サイズはすべて m → mm 変換）
+  const addSfcLine = (layerInfo, x1, y1, x2, y2, ltype = 'CONTINUOUS', overrideColor = null, isThin = false) => {
+    if (!layerInfo || !layerInfo.enabled) return;
+    const cId = overrideColor ? ensureColorId(overrideColor) : layerInfo.colId;
+    const fId = fontIdMap[ltype] || fontIdMap.CONTINUOUS;
+    const wId = isThin ? widthThinId : widthMainId;
+    const id = allocId();
+    pushFeature(
+      id,
+      `LINE_FEATURE(${layerInfo.lyId},${cId},${fId},${wId},${(x1 * MM).toFixed(3)},${(y1 * MM).toFixed(3)},${(x2 * MM).toFixed(3)},${(y2 * MM).toFixed(3)})`
+    );
+  };
+
+  // b_pnt: 1=左下, 2=中下, 5=中央
+  const addSfcText = (layerInfo, x, y, hMeters, text, bPnt = 2, rotDeg = 0, overrideColor = null) => {
+    if (!layerInfo || !layerInfo.enabled) return;
+    const cId = overrideColor ? ensureColorId(overrideColor) : layerInfo.colId;
+    const hMm = (hMeters * MM).toFixed(3);
+    const id = allocId();
+    pushFeature(
+      id,
+      `TEXT_STRING_FEATURE(${layerInfo.lyId},${cId},${textFontId},'${escapeSfcString(text)}',${(x * MM).toFixed(3)},${(y * MM).toFixed(3)},${hMm},${hMm},0.0,${rotDeg.toFixed(1)},0.0,${bPnt},1)`
+    );
+  };
+
+  const addSfcHorizontalDim = (layerInfo, x1, y1, x2, y2, dimY, val) => {
+    if (!layerInfo || !layerInfo.enabled) return;
+    const label = fmtDimVal(val);
+    const midX = (x1 + x2) / 2;
+    const extOver = txtH * 0.35;
+    // 寸法補助線（細線）
+    addSfcLine(layerInfo, x1, y1 + 0.03, x1, dimY + extOver, 'CONTINUOUS', null, true);
+    addSfcLine(layerInfo, x2, y2 + 0.03, x2, dimY + extOver, 'CONTINUOUS', null, true);
+    // 寸法線
+    addSfcLine(layerInfo, x1, dimY, x2, dimY, 'CONTINUOUS', null, true);
+    // 斜めティック
+    const t = arrowSz * 0.45;
+    addSfcLine(layerInfo, x1 - t, dimY - t, x1 + t, dimY + t, 'CONTINUOUS', null, false);
+    addSfcLine(layerInfo, x2 - t, dimY - t, x2 + t, dimY + t, 'CONTINUOUS', null, false);
+    // 寸法数値（中下基準 b_pnt=2）
+    addSfcText(layerInfo, midX, dimY + txtH * 0.22, txtH, label, 2, 0);
+  };
+
+  const addSfcVerticalDim = (layerInfo, x, y1, y2, dimX, val) => {
+    if (!layerInfo || !layerInfo.enabled) return;
+    const label = fmtDimVal(val);
+    const midY = (y1 + y2) / 2;
+    const sgn = dimX >= x ? 1 : -1;
+    const extOver = txtH * 0.35;
+    // 寸法補助線
+    addSfcLine(layerInfo, x + sgn * 0.03, y1, dimX + sgn * extOver, y1, 'CONTINUOUS', null, true);
+    addSfcLine(layerInfo, x + sgn * 0.03, y2, dimX + sgn * extOver, y2, 'CONTINUOUS', null, true);
+    // 寸法線
+    addSfcLine(layerInfo, dimX, y1, dimX, y2, 'CONTINUOUS', null, true);
+    // 斜めティック
+    const t = arrowSz * 0.45;
+    addSfcLine(layerInfo, dimX - t, y1 - t, dimX + t, y1 + t, 'CONTINUOUS', null, false);
+    addSfcLine(layerInfo, dimX - t, y2 - t, dimX + t, y2 + t, 'CONTINUOUS', null, false);
+    // 寸法数値（90度回転・中央基準 b_pnt=5）
+    const tx = dimX - txtH * 0.65;
+    addSfcText(layerInfo, tx, midY, txtH, label, 5, 90);
+  };
+
+  let cursorTopY = 0;
+  let globalTopY = 0;
+  let globalBotY = 0;
+  let globalMinX = 0;
+  let globalMaxX = 0;
+
+  state.sections.forEach((sec, idx) => {
+    const geo = computeSectionGeometry(sec, state.flipped, false, txtH);
+    const offsetY = (idx === 0 ? 0 : cursorTopY - geo.bounds.maxY);
+
+    if (idx === 0) {
+      globalTopY = geo.bounds.maxY + offsetY;
+      globalMinX = geo.bounds.minX;
+      globalMaxX = geo.bounds.maxX;
+    } else {
+      globalMinX = Math.min(globalMinX, geo.bounds.minX);
+      globalMaxX = Math.max(globalMaxX, geo.bounds.maxX);
+    }
+    globalBotY = geo.bounds.minY + offsetY;
+
+    // 断面名タイトル（左下基準 b_pnt=1）
+    addSfcText(layerMap.text, geo.bounds.minX + 0.25, geo.bounds.maxY + offsetY - 0.12, txtH * 1.25, sec.name, 1, 0);
+
+    // 断面折れ線（主線＋二重断面破線）
+    for (const l of geo.surfaceLines) {
+      addSfcLine(layerMap.surface, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY, 'CONTINUOUS', null, false);
+    }
+    for (const l of geo.subSurfaceLines) {
+      addSfcLine(layerMap.surface, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY, 'DASHED', 'green', false);
+    }
+
+    // 水平・垂直寸法
+    for (const d of geo.dimH) {
+      addSfcHorizontalDim(layerMap.dimH, d.x1, d.y1 + offsetY, d.x2, d.y2 + offsetY, d.dimY + offsetY, d.val);
+    }
+    for (const d of geo.dimV) {
+      addSfcVerticalDim(layerMap.dimV, d.x1, d.y1 + offsetY, d.y2 + offsetY, d.x1 + d.offsetX, d.val);
+    }
+
+    // 構造物区切り破線＆構造物名ラベル
+    for (const dv of geo.structDividers) {
+      addSfcLine(layerMap.text, dv.x, dv.yTop + offsetY, dv.x, dv.yBot + offsetY, 'DASHED', null, true);
+    }
+    for (const lb of geo.labels) {
+      addSfcText(layerMap.text, lb.x, lb.y + offsetY, txtH, lb.text, 2, 0);
+    }
+
+    cursorTopY = geo.bounds.minY + offsetY - 1.15;
+  });
+
+  // 官民境界基準線（X=0 一点鎖線・赤）
+  if (outBoundary && state.sections.length > 0) {
+    addSfcLine(layerMap.surface, 0, globalBotY, 0, globalTopY, 'CENTER', 'red', true);
+  }
+
+  // 上部見出し文字
+  if (outSideLabels && state.sections.length > 0) {
+    const headerY = globalTopY + txtH * 0.8;
+    const leftLabel = state.flipped ? '申請地側' : '道路側';
+    const rightLabel = state.flipped ? '道路側' : '申請地側';
+    addSfcText(layerMap.text, 0, headerY, txtH * 1.15, '官民境界', 2, 0, 'red');
+    if (globalMinX < -0.3) {
+      addSfcText(layerMap.text, globalMinX * 0.55, headerY, txtH * 1.1, leftLabel, 2, 0);
+    }
+    if (globalMaxX > 0.3) {
+      addSfcText(layerMap.text, globalMaxX * 0.55, headerY, txtH * 1.1, rightLabel, 2, 0);
+    }
+  }
+
+  const nowIso = new Date().toISOString().slice(0, 19);
+  const headerLines = [
+    'ISO-10303-21;',
+    'HEADER;',
+    "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),'2;1');",
+    `FILE_NAME('${escapeSfcString(fileName)}','${nowIso}',(''),(''),'SCADEC_API_Ver3.10','RoadBoundarySection_v1.23','');`,
+    "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));",
+    'ENDSEC;',
+    'DATA;',
+    ...sxfFeatures,
+    'ENDSEC;',
+    'END-ISO-10303-21;'
+  ];
+
+  return headerLines.join('\r\n') + '\r\n';
+}
+
+// --- 7C. 共通ペイロード生成・保存・メール共有 ---
+function getCadPayload() {
+  const fmt = state.options.exportFormat || 'dxf';
+  const isSfc = fmt === 'sfc';
+  const enc = isSfc ? 'sjis' : (state.options.encoding || 'sjis');
+  const ext = isSfc ? '.sfc' : '.dxf';
+
+  const inputEl = document.getElementById('exportFileName');
+  let fname = (inputEl && inputEl.value.trim()) ? inputEl.value.trim() : getDefaultExportFileName(fmt);
+  if (!fname.toLowerCase().endsWith(ext)) {
+    fname = fname.replace(/\.(dxf|sfc)$/i, '') + ext;
+  }
+
+  const rawText = isSfc ? buildSFCContent(fname) : buildDXFContent();
+  const bytes = encodeStringBytes(rawText, enc);
+  const mime = isSfc ? 'application/octet-stream' : 'application/dxf';
+  return { fname, bytes, enc, fmt, isSfc, mime };
+}
+
+function triggerBlobDownload(bytes, fname, mime) {
+  const blob = new Blob([bytes], { type: mime });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = fname;
   a.click();
 }
 
-function downloadDXF() {
-  const { fname, bytes } = getDxfPayload();
-  triggerBlobDownload(bytes, fname);
+function downloadCadFile() {
+  const { fname, bytes, mime } = getCadPayload();
+  triggerBlobDownload(bytes, fname, mime);
 }
 
-function buildShareSummaryText(renamedToTxt = false) {
+function buildShareSummaryText(fmt, renamedToTxt = false) {
   const proj = (state.projectName || '').trim();
   const lines = [];
   if (proj) lines.push(`現場名: ${proj}`);
-  lines.push(`断面数: ${state.sections.length}断面（文字コード: ${(state.options.encoding || 'sjis').toUpperCase()}）`);
+  const fmtLabel = fmt === 'sfc' ? 'SXF (.sfc / mm単位 / Shift-JIS)' : `DXF (.dxf / m単位 / ${(state.options.encoding || 'sjis').toUpperCase()})`;
+  lines.push(`形式: ${fmtLabel}｜断面数: ${state.sections.length}断面`);
   state.sections.forEach(sec => {
     const rSum = (sec.road || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
     const pSum = (sec.private || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
     lines.push(`・${sec.name}: 道路側 ${fmtDimVal(rSum)}m / 申請地側 ${fmtDimVal(pSum)}m`);
   });
   if (renamedToTxt) {
+    const origExt = fmt === 'sfc' ? '.sfc' : '.dxf';
     lines.push('');
-    lines.push('※スマホのブラウザ制限によりファイル名末尾に「.txt」を付けて添付しています。パソコンに保存後、末尾の「.txt」を削除して（.dxf にして）CADで開いてください。');
+    lines.push(`※スマホのブラウザ制限によりファイル名末尾に「.txt」を付けて添付しています。パソコンに保存後、末尾の「.txt」を削除して（${origExt} にして）CADで開いてください。`);
   }
   return lines.join('\n');
 }
 
-function createShareableDxfFile(bytes, fname) {
+function createShareableCadFile(bytes, fname) {
   if (typeof File === 'undefined' || typeof navigator === 'undefined' || !navigator.canShare) {
     return null;
   }
-  // 1. そのまま .dxf で共有可能か判定（iOS Safari 等）
-  const dxfMimes = ['application/dxf', 'text/plain', 'application/octet-stream'];
-  for (const mime of dxfMimes) {
+  // 1. そのまま .dxf / .sfc で共有可能か判定（iOS Safari 等）
+  const mimeCandidates = ['application/octet-stream', 'text/plain', 'application/dxf'];
+  for (const mime of mimeCandidates) {
     try {
       const f = new File([bytes], fname, { type: mime });
       if (navigator.canShare({ files: [f] })) {
@@ -2585,7 +2897,7 @@ function createShareableDxfFile(bytes, fname) {
       }
     } catch (e) {}
   }
-  // 2. Android Chrome 等は .dxf 拡張子をセキュリティ制限で弾くため、許可されている .txt を付与して添付可能にする
+  // 2. Android Chrome 等は .dxf / .sfc 拡張子を制限で弾くため、.txt を付与して添付可能にする
   try {
     const txtName = `${fname}.txt`;
     const fTxt = new File([bytes], txtName, { type: 'text/plain' });
@@ -2597,14 +2909,14 @@ function createShareableDxfFile(bytes, fname) {
   return null;
 }
 
-async function shareDXF() {
-  const { fname, bytes } = getDxfPayload();
+async function shareCadFile() {
+  const { fname, bytes, mime, fmt } = getCadPayload();
   const proj = (state.projectName || '').trim();
   const shareTitle = proj ? `【道路境界断面図】${proj}` : `道路境界断面図（${state.sections.length}断面）`;
 
-  const shareResult = createShareableDxfFile(bytes, fname);
+  const shareResult = createShareableCadFile(bytes, fname);
   if (shareResult && navigator.share) {
-    const shareText = buildShareSummaryText(shareResult.renamedToTxt);
+    const shareText = buildShareSummaryText(fmt, shareResult.renamedToTxt);
     try {
       const fullPayload = { files: [shareResult.file], title: shareTitle, text: shareText };
       if (navigator.canShare(fullPayload)) {
@@ -2620,8 +2932,8 @@ async function shareDXF() {
   }
 
   // 非対応ブラウザ（PC等）では自動ダウンロードして案内
-  triggerBlobDownload(bytes, fname);
-  alert(`お使いのブラウザは直接の共有メニュー（ファイル添付）に非対応のため、DXFファイル「${fname}」をダウンロードしました。\nメールソフト等に添付して送信してください。`);
+  triggerBlobDownload(bytes, fname, mime);
+  alert(`お使いのブラウザは直接の共有メニュー（ファイル添付）に非対応のため、ファイル「${fname}」をダウンロードしました。\nメールソフト等に添付して送信してください。`);
 }
 
 window.addEventListener('resize', () => {
