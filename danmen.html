@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.24</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.25</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -315,7 +315,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.24</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.25</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()" title="JSON保存">保存</button>
@@ -546,22 +546,23 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v124';
+const STORAGE_KEY = 'road_boundary_section_state_v125';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
   'CB', '擁壁', '間知BL', '法面', '土', '張コン'
 ];
 
+// aci: AutoCAD Color Index / sxfCode: JACIC SXF 既定義色コード(1〜16)
 const ACI_PALETTE = [
-  { aci: 7, css: '#f8fafc', name: '白/黒(7)',   sxf: 'black' },
-  { aci: 1, css: '#ef4444', name: '赤(1)',      sxf: 'red' },
-  { aci: 2, css: '#facc15', name: '黄(2)',      sxf: 'yellow' },
-  { aci: 3, css: '#22c55e', name: '緑(3)',      sxf: 'green' },
-  { aci: 4, css: '#38bdf8', name: 'シアン(4)',  sxf: 'cyan' },
-  { aci: 5, css: '#3b82f6', name: '青(5)',      sxf: 'blue' },
-  { aci: 6, css: '#e879f9', name: 'マゼンタ(6)', sxf: 'magenta' },
-  { aci: 8, css: '#94a3b8', name: '灰(8)',      sxf: 'darkgray' }
+  { aci: 7, css: '#f8fafc', name: '白/黒(7)',    sxfCode: 1 },  // black
+  { aci: 1, css: '#ef4444', name: '赤(1)',       sxfCode: 2 },  // red
+  { aci: 2, css: '#facc15', name: '黄(2)',       sxfCode: 5 },  // yellow
+  { aci: 3, css: '#22c55e', name: '緑(3)',       sxfCode: 3 },  // green
+  { aci: 4, css: '#38bdf8', name: 'シアン(4)',   sxfCode: 7 },  // cyan
+  { aci: 5, css: '#3b82f6', name: '青(5)',       sxfCode: 4 },  // blue
+  { aci: 6, css: '#e879f9', name: 'マゼンタ(6)', sxfCode: 6 },  // magenta
+  { aci: 8, css: '#94a3b8', name: '灰(8)',       sxfCode: 16 }  // darkgray
 ];
 
 function createDefaultState() {
@@ -616,9 +617,9 @@ function createDefaultState() {
 let state = (function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v124')
       || localStorage.getItem('road_boundary_section_state_v123')
-      || localStorage.getItem('road_boundary_section_state_v122')
-      || localStorage.getItem('road_boundary_section_state_v121');
+      || localStorage.getItem('road_boundary_section_state_v122');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
@@ -1077,9 +1078,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     }
   }
 
-  // ==========================================
-  // 水平寸法の配置：断面線直上を基本とし、隣や断面線と重なる場合は上にスタック
-  // ==========================================
+  // 水平寸法の重なり回避
   const baseClearance = Math.max(0.14, txtH * 1.15);
   const stackStep = Math.max(0.18, txtH * 1.45);
   const marginX = txtH * 0.35;
@@ -1163,7 +1162,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     }
   }
 
-  // 構造物名ラベルの配置（断面線下側）
+  // 構造物名ラベルの配置
   labels.sort((a, b) => a.x - b.x);
   const lblPlaced = [];
   const labelBaseY = minY - Math.max(0.30, txtH * 2.1);
@@ -2280,7 +2279,7 @@ function importJSON(e) {
 }
 
 // ==========================================
-// 7. DXF & SXF(.sfc) 外部出力・共有（[DXF/SFC]メニュー内に一本化）
+// 7. DXF & SXF(.sfc) 外部出力・共有
 // ==========================================
 function sanitizeLayerName(name, fallback) {
   const cleaned = String(name || '').replace(/[<>\\\/":;?*|,=\s']/g, '_').replace(/^_+|_+$/g, '');
@@ -2338,7 +2337,6 @@ function buildDXFContent() {
   const lines = [];
   const add = (code, val) => { lines.push(String(code), String(val)); };
 
-  // HEADER (メートル単位 AC1009)
   add(0, 'SECTION');
   add(2, 'HEADER');
   add(9, '$ACADVER'); add(1, 'AC1009');
@@ -2351,7 +2349,6 @@ function buildDXFContent() {
   add(9, '$DIMDEC'); add(70, 2);
   add(0, 'ENDSEC');
 
-  // TABLES
   add(0, 'SECTION');
   add(2, 'TABLES');
 
@@ -2576,7 +2573,6 @@ function buildDXFContent() {
     }
   }
 
-  // BLOCKS SECTION
   add(0, 'SECTION');
   add(2, 'BLOCKS');
   for (const blk of dimBlocks) {
@@ -2593,7 +2589,6 @@ function buildDXFContent() {
   }
   add(0, 'ENDSEC');
 
-  // ENTITIES SECTION
   add(0, 'SECTION');
   add(2, 'ENTITIES');
   for (const rec of entityRecords) {
@@ -2607,14 +2602,14 @@ function buildDXFContent() {
   return lines.join('\r\n') + '\r\n';
 }
 
-// --- 7B. SXF (.sfc / ISO 10303-21 SCADEC Level 2 / mm単位) 生成 ---
+// --- 7B. SXF (.sfc / SCADEC Level 2 Feature Mode / mm単位) 生成 ---
 function escapeSfcString(str) {
   return String(str || '').replace(/[\r\n]+/g, ' ').replace(/'/g, "''");
 }
 
-function getSxfColorNameByAci(aci) {
+function getSxfColorCodeByAci(aci) {
   const found = ACI_PALETTE.find(p => Number(p.aci) === Number(aci));
-  return found ? found.sxf : 'black';
+  return found ? found.sxfCode : 1; // 1 = black
 }
 
 function buildSFCContent(fileName) {
@@ -2632,82 +2627,87 @@ function buildSFCContent(fileName) {
   };
 
   const sxfFeatures = [];
-  const pushFeature = (id, expr) => {
+  const pushFeature = (expr) => {
+    const id = allocId();
     sxfFeatures.push(`/*SXF\r\n#${id} = ${expr};\r\n*/`);
+    return id;
   };
 
-  // 1. 既定義色テーブル（必要色を重複排除で登録）
-  const colorIdMap = new Map();
-  const ensureColorId = (sxfName) => {
-    if (!colorIdMap.has(sxfName)) {
-      const id = allocId();
-      colorIdMap.set(sxfName, id);
-      pushFeature(id, `PRE_DEFINED_COLOUR_FEATURE('${sxfName}')`);
-    }
-    return colorIdMap.get(sxfName);
-  };
-  ensureColorId('black');
-  ensureColorId('red');
-  ensureColorId('green');
-
-  // 2. 線種テーブル（実線・破線・一点鎖線）
-  const fontIdMap = {
-    CONTINUOUS: allocId(),
-    DASHED: allocId(),
-    CENTER: allocId()
-  };
-  pushFeature(fontIdMap.CONTINUOUS, "PRE_DEFINED_FONT_FEATURE('continuous')");
-  pushFeature(fontIdMap.DASHED, "PRE_DEFINED_FONT_FEATURE('dashed')");
-  pushFeature(fontIdMap.CENTER, "PRE_DEFINED_FONT_FEATURE('long dashed dotted')");
-
-  // 3. 線幅テーブル（主線 0.25mm / 細線 0.13mm）
-  const widthMainId = allocId();
-  const widthThinId = allocId();
-  pushFeature(widthMainId, 'WIDTH_FEATURE(0.25)');
-  pushFeature(widthThinId, 'WIDTH_FEATURE(0.13)');
-
-  // 4. 文字フォントテーブル
-  const textFontId = allocId();
-  pushFeature(textFontId, "TEXT_FONT_FEATURE('MS Gothic')");
-
-  // 5. レイヤテーブル
+  // 1. レイヤテーブル（1始まりの連番コード）
   const layerMap = {};
+  let nextLayerCode = 1;
   state.layers.forEach((l, idx) => {
     const safeName = sanitizeLayerName(l.name, `LAYER_${idx + 1}`);
-    const sxfColor = getSxfColorNameByAci(l.color);
-    const colId = ensureColorId(sxfColor);
-    const lyId = allocId();
+    const colCode = getSxfColorCodeByAci(l.color);
+    let lyCode = 0;
     if (l.enabled) {
-      pushFeature(lyId, `LAYER_FEATURE('${escapeSfcString(safeName)}',1)`);
+      lyCode = nextLayerCode++;
+      pushFeature(`LAYER_FEATURE('${escapeSfcString(safeName)}',1)`);
     }
-    layerMap[l.key] = { ...l, safeName, lyId, colId };
+    layerMap[l.key] = { ...l, safeName, lyCode, colCode };
   });
+  if (nextLayerCode === 1) {
+    pushFeature("LAYER_FEATURE('0',1)");
+  }
 
-  // 6. 図形要素の生成ヘルパー（エンティティ参照は必ず #id を付与、座標は m → mm 変換）
-  const addSfcLine = (layerInfo, x1, y1, x2, y2, ltype = 'CONTINUOUS', overrideColor = null, isThin = false) => {
-    if (!layerInfo || !layerInfo.enabled) return;
+  // 2. 既定義色テーブル（JACIC SXF 標準16色：コード 1〜16 と完全一致）
+  const SXF_STD_COLOURS = [
+    'black', 'red', 'green', 'blue', 'yellow', 'magenta', 'cyan', 'white',
+    'deeppink', 'brown', 'orange', 'lightgreen', 'lightblue', 'lavender', 'lightgray', 'darkgray'
+  ];
+  for (const cname of SXF_STD_COLOURS) {
+    pushFeature(`PRE_DEFINED_COLOUR_FEATURE('${cname}')`);
+  }
+
+  // 3. 既定義線種テーブル（JACIC SXF 標準16線種：コード 1〜16 と完全一致）
+  const SXF_STD_FONTS = [
+    'continuous', 'dashed', 'dashed spaced', 'long dashed dotted',
+    'long dashed double-dotted', 'long dashed triplicate-dotted', 'dotted', 'chain',
+    'chain double dash', 'dashed dotted', 'double-dashed dotted', 'dashed double-dotted',
+    'double-dashed double-dotted', 'dashed triplicate-dotted', 'double-dashed triplicate-dotted', 'border'
+  ];
+  for (const fname of SXF_STD_FONTS) {
+    pushFeature(`PRE_DEFINED_FONT_FEATURE('${fname}')`);
+  }
+  const LTYPE_CODE = {
+    CONTINUOUS: 1,
+    DASHED: 2,
+    CENTER: 4
+  };
+
+  // 4. 線幅テーブル（JIS標準9線幅：コード 1〜9 と完全一致）
+  const SXF_STD_WIDTHS = ['0.13', '0.18', '0.25', '0.35', '0.50', '0.70', '1.00', '1.40', '2.00'];
+  for (const wval of SXF_STD_WIDTHS) {
+    pushFeature(`WIDTH_FEATURE(${wval})`);
+  }
+  const WIDTH_THIN = 1; // 0.13mm
+  const WIDTH_MAIN = 3; // 0.25mm
+
+  // 5. 文字フォントテーブル（コード 1）
+  pushFeature("TEXT_FONT_FEATURE('MS Gothic')");
+  const TEXT_FONT_CODE = 1;
+
+  // 6. 図形要素の生成（属性参照は必ず 1始まりの整数コード、座標は m → mm 変換）
+  const addSfcLine = (layerInfo, x1, y1, x2, y2, ltype = 'CONTINUOUS', overrideColorCode = null, isThin = false) => {
+    if (!layerInfo || !layerInfo.enabled || layerInfo.lyCode <= 0) return;
     if (Math.hypot(x2 - x1, y2 - y1) < 1e-6) return;
-    const cId = overrideColor ? ensureColorId(overrideColor) : layerInfo.colId;
-    const fId = fontIdMap[ltype] || fontIdMap.CONTINUOUS;
-    const wId = isThin ? widthThinId : widthMainId;
-    const id = allocId();
+    const cCode = overrideColorCode || layerInfo.colCode;
+    const fCode = LTYPE_CODE[ltype] || 1;
+    const wCode = isThin ? WIDTH_THIN : WIDTH_MAIN;
     pushFeature(
-      id,
-      `LINE_FEATURE(#${layerInfo.lyId},#${cId},#${fId},#${wId},${(x1 * MM).toFixed(3)},${(y1 * MM).toFixed(3)},${(x2 * MM).toFixed(3)},${(y2 * MM).toFixed(3)})`
+      `LINE_FEATURE(${layerInfo.lyCode},${cCode},${fCode},${wCode},${(x1 * MM).toFixed(3)},${(y1 * MM).toFixed(3)},${(x2 * MM).toFixed(3)},${(y2 * MM).toFixed(3)})`
     );
   };
 
-  // b_pnt: 1=左下, 2=中下, 5=中央
-  const addSfcText = (layerInfo, x, y, hMeters, text, bPnt = 2, rotDeg = 0, overrideColor = null) => {
-    if (!layerInfo || !layerInfo.enabled) return;
+  // b_pnt: 1=左下, 2=中下, 5=中央 / direct: 1=横書き
+  const addSfcText = (layerInfo, x, y, hMeters, text, bPnt = 2, rotDeg = 0, overrideColorCode = null) => {
+    if (!layerInfo || !layerInfo.enabled || layerInfo.lyCode <= 0) return;
     const cleanText = String(text || '').trim();
     if (!cleanText) return;
-    const cId = overrideColor ? ensureColorId(overrideColor) : layerInfo.colId;
+    const cCode = overrideColorCode || layerInfo.colCode;
     const hMm = (hMeters * MM).toFixed(3);
-    const id = allocId();
     pushFeature(
-      id,
-      `TEXT_STRING_FEATURE(#${layerInfo.lyId},#${cId},#${textFontId},'${escapeSfcString(cleanText)}',${(x * MM).toFixed(3)},${(y * MM).toFixed(3)},${hMm},${hMm},0.0,${rotDeg.toFixed(1)},0.0,${bPnt},1)`
+      `TEXT_STRING_FEATURE(${layerInfo.lyCode},${cCode},${TEXT_FONT_CODE},'${escapeSfcString(cleanText)}',${(x * MM).toFixed(3)},${(y * MM).toFixed(3)},${hMm},${hMm},0.0,${rotDeg.toFixed(1)},0.0,${bPnt},1)`
     );
   };
 
@@ -2764,12 +2764,12 @@ function buildSFCContent(fileName) {
     // 断面名タイトル（左下基準 b_pnt=1）
     addSfcText(layerMap.text, geo.bounds.minX + 0.25, geo.bounds.maxY + offsetY - 0.12, txtH * 1.25, sec.name, 1, 0);
 
-    // 断面折れ線（主線＋二重断面破線）
+    // 断面折れ線（主線＋二重断面破線[緑=3]）
     for (const l of geo.surfaceLines) {
       addSfcLine(layerMap.surface, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY, 'CONTINUOUS', null, false);
     }
     for (const l of geo.subSurfaceLines) {
-      addSfcLine(layerMap.surface, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY, 'DASHED', 'green', false);
+      addSfcLine(layerMap.surface, l.x1, l.y1 + offsetY, l.x2, l.y2 + offsetY, 'DASHED', 3, false);
     }
 
     // 水平・垂直寸法
@@ -2791,9 +2791,9 @@ function buildSFCContent(fileName) {
     cursorTopY = geo.bounds.minY + offsetY - 1.15;
   });
 
-  // 官民境界基準線（X=0 一点鎖線・赤）
+  // 官民境界基準線（X=0 一点鎖線・赤=2）
   if (outBoundary && state.sections.length > 0) {
-    addSfcLine(layerMap.surface, 0, globalBotY, 0, globalTopY, 'CENTER', 'red', true);
+    addSfcLine(layerMap.surface, 0, globalBotY, 0, globalTopY, 'CENTER', 2, true);
   }
 
   // 上部見出し文字
@@ -2801,7 +2801,7 @@ function buildSFCContent(fileName) {
     const headerY = globalTopY + txtH * 0.8;
     const leftLabel = state.flipped ? '申請地側' : '道路側';
     const rightLabel = state.flipped ? '道路側' : '申請地側';
-    addSfcText(layerMap.text, 0, headerY, txtH * 1.15, '官民境界', 2, 0, 'red');
+    addSfcText(layerMap.text, 0, headerY, txtH * 1.15, '官民境界', 2, 0, 2);
     if (globalMinX < -0.3) {
       addSfcText(layerMap.text, globalMinX * 0.55, headerY, txtH * 1.1, leftLabel, 2, 0);
     }
@@ -2810,17 +2810,16 @@ function buildSFCContent(fileName) {
     }
   }
 
-  // 7. 図面要素（SCADEC Level 2 必須：DATA末尾で図面シートを確定）
+  // 7. 図面要素（A3横=3,1 / x,yは整数0,0）
   const sheetTitle = escapeSfcString((state.projectName || '').trim() || '道路境界断面図');
-  const sheetId = allocId();
-  pushFeature(sheetId, `DRAWING_SHEET_FEATURE('${sheetTitle}',3,1,0.0,0.0)`);
+  pushFeature(`DRAWING_SHEET_FEATURE('${sheetTitle}',3,1,0,0)`);
 
   const nowIso = new Date().toISOString().slice(0, 19);
   const headerLines = [
     'ISO-10303-21;',
     'HEADER;',
     "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),'2;1');",
-    `FILE_NAME('${escapeSfcString(fileName)}','${nowIso}',(''),(''),'SCADEC_API_Ver3.10','RoadBoundarySection_v1.24','');`,
+    `FILE_NAME('${escapeSfcString(fileName)}','${nowIso}',(''),(''),'SCADEC_API_Ver3.30','RoadBoundarySection_v1.25','');`,
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));",
     'ENDSEC;',
     'DATA;',
