@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.23</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.24</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -315,7 +315,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.23</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.24</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()" title="JSON保存">保存</button>
@@ -546,7 +546,7 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v123';
+const STORAGE_KEY = 'road_boundary_section_state_v124';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -554,14 +554,14 @@ const DEFAULT_STRUCTURES = [
 ];
 
 const ACI_PALETTE = [
-  { aci: 7, css: '#f8fafc', name: '白/黒(7)', sxf: 'black' },
-  { aci: 1, css: '#ef4444', name: '赤(1)',   sxf: 'red' },
-  { aci: 2, css: '#facc15', name: '黄(2)',   sxf: 'yellow' },
-  { aci: 3, css: '#22c55e', name: '緑(3)',   sxf: 'green' },
-  { aci: 4, css: '#38bdf8', name: 'シアン(4)', sxf: 'cyan' },
-  { aci: 5, css: '#3b82f6', name: '青(5)',   sxf: 'blue' },
+  { aci: 7, css: '#f8fafc', name: '白/黒(7)',   sxf: 'black' },
+  { aci: 1, css: '#ef4444', name: '赤(1)',      sxf: 'red' },
+  { aci: 2, css: '#facc15', name: '黄(2)',      sxf: 'yellow' },
+  { aci: 3, css: '#22c55e', name: '緑(3)',      sxf: 'green' },
+  { aci: 4, css: '#38bdf8', name: 'シアン(4)',  sxf: 'cyan' },
+  { aci: 5, css: '#3b82f6', name: '青(5)',      sxf: 'blue' },
   { aci: 6, css: '#e879f9', name: 'マゼンタ(6)', sxf: 'magenta' },
-  { aci: 8, css: '#94a3b8', name: '灰(8)',   sxf: 'gray' }
+  { aci: 8, css: '#94a3b8', name: '灰(8)',      sxf: 'darkgray' }
 ];
 
 function createDefaultState() {
@@ -616,6 +616,7 @@ function createDefaultState() {
 let state = (function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v123')
       || localStorage.getItem('road_boundary_section_state_v122')
       || localStorage.getItem('road_boundary_section_state_v121');
     if (raw) {
@@ -2390,6 +2391,7 @@ function buildDXFContent() {
   let dimCounter = 1;
 
   const pushLine = (layerName, x1, y1, x2, y2, ltype = null, color = null) => {
+    if (Math.hypot(x2 - x1, y2 - y1) < 1e-6) return;
     const rec = [
       [0, 'LINE'], [8, layerName],
       [10, x1.toFixed(4)], [20, y1.toFixed(4)], [30, '0.0'],
@@ -2422,6 +2424,7 @@ function buildDXFContent() {
   };
 
   const pushText = (layerName, x, y, h, text, alignCenter = true, rot = 0, color = null) => {
+    if (!text || !String(text).trim()) return;
     if (alignCenter) {
       entityRecords.push(makeCenteredTextPairs(layerName, x, y, h, text, rot, color));
     } else {
@@ -2604,7 +2607,7 @@ function buildDXFContent() {
   return lines.join('\r\n') + '\r\n';
 }
 
-// --- 7B. SXF (.sfc / ISO 10303-21 SCADEC Ver.3.1 / mm単位) 生成 ---
+// --- 7B. SXF (.sfc / ISO 10303-21 SCADEC Level 2 / mm単位) 生成 ---
 function escapeSfcString(str) {
   return String(str || '').replace(/[\r\n]+/g, ' ').replace(/'/g, "''");
 }
@@ -2633,10 +2636,7 @@ function buildSFCContent(fileName) {
     sxfFeatures.push(`/*SXF\r\n#${id} = ${expr};\r\n*/`);
   };
 
-  // 1. SXFバージョン定義
-  pushFeature(1, "SXF_VERSION('3.1')");
-
-  // 2. 既定義色テーブル（必要色を重複排除で登録）
+  // 1. 既定義色テーブル（必要色を重複排除で登録）
   const colorIdMap = new Map();
   const ensureColorId = (sxfName) => {
     if (!colorIdMap.has(sxfName)) {
@@ -2650,7 +2650,7 @@ function buildSFCContent(fileName) {
   ensureColorId('red');
   ensureColorId('green');
 
-  // 3. 線種テーブル（実線・破線・一点鎖線）
+  // 2. 線種テーブル（実線・破線・一点鎖線）
   const fontIdMap = {
     CONTINUOUS: allocId(),
     DASHED: allocId(),
@@ -2660,17 +2660,17 @@ function buildSFCContent(fileName) {
   pushFeature(fontIdMap.DASHED, "PRE_DEFINED_FONT_FEATURE('dashed')");
   pushFeature(fontIdMap.CENTER, "PRE_DEFINED_FONT_FEATURE('long dashed dotted')");
 
-  // 4. 線幅テーブル（主線 0.25mm / 細線 0.13mm）
+  // 3. 線幅テーブル（主線 0.25mm / 細線 0.13mm）
   const widthMainId = allocId();
   const widthThinId = allocId();
   pushFeature(widthMainId, 'WIDTH_FEATURE(0.25)');
   pushFeature(widthThinId, 'WIDTH_FEATURE(0.13)');
 
-  // 5. 文字フォントテーブル
+  // 4. 文字フォントテーブル
   const textFontId = allocId();
   pushFeature(textFontId, "TEXT_FONT_FEATURE('MS Gothic')");
 
-  // 6. レイヤテーブル
+  // 5. レイヤテーブル
   const layerMap = {};
   state.layers.forEach((l, idx) => {
     const safeName = sanitizeLayerName(l.name, `LAYER_${idx + 1}`);
@@ -2683,28 +2683,31 @@ function buildSFCContent(fileName) {
     layerMap[l.key] = { ...l, safeName, lyId, colId };
   });
 
-  // 7. 図形要素の生成ヘルパー（座標・サイズはすべて m → mm 変換）
+  // 6. 図形要素の生成ヘルパー（エンティティ参照は必ず #id を付与、座標は m → mm 変換）
   const addSfcLine = (layerInfo, x1, y1, x2, y2, ltype = 'CONTINUOUS', overrideColor = null, isThin = false) => {
     if (!layerInfo || !layerInfo.enabled) return;
+    if (Math.hypot(x2 - x1, y2 - y1) < 1e-6) return;
     const cId = overrideColor ? ensureColorId(overrideColor) : layerInfo.colId;
     const fId = fontIdMap[ltype] || fontIdMap.CONTINUOUS;
     const wId = isThin ? widthThinId : widthMainId;
     const id = allocId();
     pushFeature(
       id,
-      `LINE_FEATURE(${layerInfo.lyId},${cId},${fId},${wId},${(x1 * MM).toFixed(3)},${(y1 * MM).toFixed(3)},${(x2 * MM).toFixed(3)},${(y2 * MM).toFixed(3)})`
+      `LINE_FEATURE(#${layerInfo.lyId},#${cId},#${fId},#${wId},${(x1 * MM).toFixed(3)},${(y1 * MM).toFixed(3)},${(x2 * MM).toFixed(3)},${(y2 * MM).toFixed(3)})`
     );
   };
 
   // b_pnt: 1=左下, 2=中下, 5=中央
   const addSfcText = (layerInfo, x, y, hMeters, text, bPnt = 2, rotDeg = 0, overrideColor = null) => {
     if (!layerInfo || !layerInfo.enabled) return;
+    const cleanText = String(text || '').trim();
+    if (!cleanText) return;
     const cId = overrideColor ? ensureColorId(overrideColor) : layerInfo.colId;
     const hMm = (hMeters * MM).toFixed(3);
     const id = allocId();
     pushFeature(
       id,
-      `TEXT_STRING_FEATURE(${layerInfo.lyId},${cId},${textFontId},'${escapeSfcString(text)}',${(x * MM).toFixed(3)},${(y * MM).toFixed(3)},${hMm},${hMm},0.0,${rotDeg.toFixed(1)},0.0,${bPnt},1)`
+      `TEXT_STRING_FEATURE(#${layerInfo.lyId},#${cId},#${textFontId},'${escapeSfcString(cleanText)}',${(x * MM).toFixed(3)},${(y * MM).toFixed(3)},${hMm},${hMm},0.0,${rotDeg.toFixed(1)},0.0,${bPnt},1)`
     );
   };
 
@@ -2713,16 +2716,12 @@ function buildSFCContent(fileName) {
     const label = fmtDimVal(val);
     const midX = (x1 + x2) / 2;
     const extOver = txtH * 0.35;
-    // 寸法補助線（細線）
     addSfcLine(layerInfo, x1, y1 + 0.03, x1, dimY + extOver, 'CONTINUOUS', null, true);
     addSfcLine(layerInfo, x2, y2 + 0.03, x2, dimY + extOver, 'CONTINUOUS', null, true);
-    // 寸法線
     addSfcLine(layerInfo, x1, dimY, x2, dimY, 'CONTINUOUS', null, true);
-    // 斜めティック
     const t = arrowSz * 0.45;
     addSfcLine(layerInfo, x1 - t, dimY - t, x1 + t, dimY + t, 'CONTINUOUS', null, false);
     addSfcLine(layerInfo, x2 - t, dimY - t, x2 + t, dimY + t, 'CONTINUOUS', null, false);
-    // 寸法数値（中下基準 b_pnt=2）
     addSfcText(layerInfo, midX, dimY + txtH * 0.22, txtH, label, 2, 0);
   };
 
@@ -2732,16 +2731,12 @@ function buildSFCContent(fileName) {
     const midY = (y1 + y2) / 2;
     const sgn = dimX >= x ? 1 : -1;
     const extOver = txtH * 0.35;
-    // 寸法補助線
     addSfcLine(layerInfo, x + sgn * 0.03, y1, dimX + sgn * extOver, y1, 'CONTINUOUS', null, true);
     addSfcLine(layerInfo, x + sgn * 0.03, y2, dimX + sgn * extOver, y2, 'CONTINUOUS', null, true);
-    // 寸法線
     addSfcLine(layerInfo, dimX, y1, dimX, y2, 'CONTINUOUS', null, true);
-    // 斜めティック
     const t = arrowSz * 0.45;
     addSfcLine(layerInfo, dimX - t, y1 - t, dimX + t, y1 + t, 'CONTINUOUS', null, false);
     addSfcLine(layerInfo, dimX - t, y2 - t, dimX + t, y2 + t, 'CONTINUOUS', null, false);
-    // 寸法数値（90度回転・中央基準 b_pnt=5）
     const tx = dimX - txtH * 0.65;
     addSfcText(layerInfo, tx, midY, txtH, label, 5, 90);
   };
@@ -2815,12 +2810,17 @@ function buildSFCContent(fileName) {
     }
   }
 
+  // 7. 図面要素（SCADEC Level 2 必須：DATA末尾で図面シートを確定）
+  const sheetTitle = escapeSfcString((state.projectName || '').trim() || '道路境界断面図');
+  const sheetId = allocId();
+  pushFeature(sheetId, `DRAWING_SHEET_FEATURE('${sheetTitle}',3,1,0.0,0.0)`);
+
   const nowIso = new Date().toISOString().slice(0, 19);
   const headerLines = [
     'ISO-10303-21;',
     'HEADER;',
     "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),'2;1');",
-    `FILE_NAME('${escapeSfcString(fileName)}','${nowIso}',(''),(''),'SCADEC_API_Ver3.10','RoadBoundarySection_v1.23','');`,
+    `FILE_NAME('${escapeSfcString(fileName)}','${nowIso}',(''),(''),'SCADEC_API_Ver3.10','RoadBoundarySection_v1.24','');`,
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));",
     'ENDSEC;',
     'DATA;',
@@ -2887,7 +2887,6 @@ function createShareableCadFile(bytes, fname) {
   if (typeof File === 'undefined' || typeof navigator === 'undefined' || !navigator.canShare) {
     return null;
   }
-  // 1. そのまま .dxf / .sfc で共有可能か判定（iOS Safari 等）
   const mimeCandidates = ['application/octet-stream', 'text/plain', 'application/dxf'];
   for (const mime of mimeCandidates) {
     try {
@@ -2897,7 +2896,6 @@ function createShareableCadFile(bytes, fname) {
       }
     } catch (e) {}
   }
-  // 2. Android Chrome 等は .dxf / .sfc 拡張子を制限で弾くため、.txt を付与して添付可能にする
   try {
     const txtName = `${fname}.txt`;
     const fTxt = new File([bytes], txtName, { type: 'text/plain' });
@@ -2931,7 +2929,6 @@ async function shareCadFile() {
     }
   }
 
-  // 非対応ブラウザ（PC等）では自動ダウンロードして案内
   triggerBlobDownload(bytes, fname, mime);
   alert(`お使いのブラウザは直接の共有メニュー（ファイル添付）に非対応のため、ファイル「${fname}」をダウンロードしました。\nメールソフト等に添付して送信してください。`);
 }
