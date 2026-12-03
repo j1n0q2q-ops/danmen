@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.34</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.35</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -315,7 +315,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.34</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.35</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()" title="JSON保存">保存</button>
@@ -450,7 +450,7 @@
           </button>
           <button type="button" class="format-btn" id="fmtBtnSfc" onclick="setExportFormat('sfc')">
             SXF形式 (.sfc)
-            <span class="format-sub">CAD製図基準 / Wingneo / m単位</span>
+            <span class="format-sub">A3横固定 / Wingneo / m単位</span>
           </button>
         </div>
       </div>
@@ -546,14 +546,14 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v134';
+const STORAGE_KEY = 'road_boundary_section_state_v135';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
   'CB', '擁壁', '間知BL', '法面', '土', '張コン'
 ];
 
-// UI上のカラーチップ（SXF既定義16色の1〜8番に対応）
+// UI上のカラーチップ（SXF有効色コード 1〜8 に完全対応）
 const ACI_PALETTE = [
   { aci: 7, css: '#f8fafc', name: '白/黒(7)',    sxfCode: 1 },
   { aci: 1, css: '#ef4444', name: '赤(1)',       sxfCode: 2 },
@@ -562,7 +562,7 @@ const ACI_PALETTE = [
   { aci: 2, css: '#facc15', name: '黄(2)',       sxfCode: 5 },
   { aci: 6, css: '#e879f9', name: 'マゼンタ(6)', sxfCode: 6 },
   { aci: 4, css: '#38bdf8', name: 'シアン(4)',   sxfCode: 7 },
-  { aci: 8, css: '#94a3b8', name: '灰(8)',       sxfCode: 16 }
+  { aci: 8, css: '#94a3b8', name: '灰(8)',       sxfCode: 8 }
 ];
 
 // SXF仕様の既定義16色（1〜16の固定番号）
@@ -632,6 +632,7 @@ function createDefaultState() {
 let state = (function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v134')
       || localStorage.getItem('road_boundary_section_state_v133')
       || localStorage.getItem('road_boundary_section_state_v132')
       || localStorage.getItem('road_boundary_section_state_v131')
@@ -2296,7 +2297,7 @@ function importJSON(e) {
 }
 
 // ==========================================
-// 7. DXF & SXF(.sfc) 外部出力・共有（m単位統一）
+// 7. DXF & SXF(.sfc) 外部出力・共有（m単位統一・A3固定）
 // ==========================================
 function sanitizeLayerName(name, fallback) {
   const cleaned = String(name || '').replace(/[<>\\\/":;?*|,=\s']/g, '_').replace(/^_+|_+$/g, '');
@@ -2619,7 +2620,7 @@ function buildDXFContent() {
   return lines.join('\r\n') + '\r\n';
 }
 
-// --- 7B. SXF (.sfc / SCADEC Level 2 Feature Mode / m単位) 生成 ---
+// --- 7B. SXF (.sfc / SCADEC Level 2 Feature Mode / A3横固定・m単位) 生成 ---
 function escapeSfcString(str) {
   return String(str || '')
     .replace(/[\r\n]+/g, ' ')
@@ -2652,7 +2653,7 @@ function encodeStepHex2(str) {
 
 function getSxfColorCodeByAci(aci) {
   const found = ACI_PALETTE.find(p => Number(p.aci) === Number(aci));
-  return found ? found.sxfCode : 1; // 1 = black
+  return found ? found.sxfCode : 1; // 1〜8 の有効範囲
 }
 
 function buildSFCContent(fileName) {
@@ -2676,7 +2677,7 @@ function buildSFCContent(fileName) {
   };
 
   // =========================================================
-  // 1. DATAセクション冒頭: 属性定義（SXF仕様の既定義16色・16線種をすべて出力）
+  // 1. DATAセクション冒頭: 属性定義（既定義16色・既定義16線種・線幅・フォント）
   // =========================================================
 
   // (A) 既定義色 16色（コード 1〜16）
@@ -2726,7 +2727,7 @@ function buildSFCContent(fileName) {
   }
 
   // =========================================================
-  // 2. 全断面のジオメトリを事前計算し、図面枠内に中央配置するためのシフト量を決定
+  // 2. 全断面のジオメトリを計算し、A3横（420×297）の枠内に中央配置
   // =========================================================
   const sectionLayouts = [];
   let cursorTopY = 0;
@@ -2762,25 +2763,26 @@ function buildSFCContent(fileName) {
   const contentMinY = state.sections.length > 0 ? (globalBotY - 0.5) : -5;
   const contentMaxY = state.sections.length > 0 ? headerTopY : 5;
 
-  const contentW = Math.max(4.0, contentMaxX - contentMinX);
-  const contentH = Math.max(3.0, contentMaxY - contentMinY);
+  const contentW = Math.max(2.0, contentMaxX - contentMinX);
+  const contentH = Math.max(1.5, contentMaxY - contentMinY);
 
-  // 図面枠（A3横比率 1.414 に合わせた m 単位の用紙サイズ）
-  const margin = 1.2;
-  let sheetW = Math.ceil((contentW + margin * 2) * 10) / 10;
-  let sheetH = Math.ceil((contentH + margin * 2) * 10) / 10;
-  if (sheetW / sheetH < 1.35) {
-    sheetW = Math.ceil(sheetH * 1.414 * 10) / 10;
-  } else if (sheetW / sheetH > 1.55) {
-    sheetH = Math.ceil((sheetW / 1.414) * 10) / 10;
-  }
+  // A3横固定（用紙種別 '2' = A3, 横置き '1', 420.00 x 297.00）
+  // SXFの用紙座標はA3実寸(420x297)であり、m単位の実測図形をA3枠内に余白を持って収める縮尺を算出
+  const A3_W = 420.0;
+  const A3_H = 297.0;
+  const padX = 24.0;
+  const padY = 20.0;
+  const scaleToA3 = Math.min((A3_W - padX * 2) / contentW, (A3_H - padY * 2) / contentH);
 
-  // 全要素を用紙枠（0〜sheetW, 0〜sheetH）の正中央へ平行移動
-  const shiftX = (sheetW - (contentMinX + contentMaxX)) / 2;
-  const shiftY = (sheetH - (contentMinY + contentMaxY)) / 2;
+  const contentCenterX = (contentMinX + contentMaxX) / 2;
+  const contentCenterY = (contentMinY + contentMaxY) / 2;
+
+  const mapX = (x) => (A3_W / 2 + (x - contentCenterX) * scaleToA3);
+  const mapY = (y) => (A3_H / 2 + (y - contentCenterY) * scaleToA3);
+  const mapLen = (len) => (len * scaleToA3);
 
   // =========================================================
-  // 3. 作図要素フィーチャの生成（m単位座標＋中央シフト）
+  // 3. 作図要素フィーチャの生成（A3枠内中央配置）
   // =========================================================
   const addSfcLine = (layerInfo, x1, y1, x2, y2, ltype = 'CONTINUOUS', overrideColorCode = null, isThin = false) => {
     if (!layerInfo || !layerInfo.enabled || layerInfo.lyCode <= 0) return;
@@ -2788,10 +2790,10 @@ function buildSFCContent(fileName) {
     const cCode = overrideColorCode || layerInfo.colCode;
     const fCode = LTYPE_CODE[ltype] || 1;
     const wCode = isThin ? WIDTH_THIN : WIDTH_MAIN;
-    const fx1 = (x1 + shiftX).toFixed(6);
-    const fy1 = (y1 + shiftY).toFixed(6);
-    const fx2 = (x2 + shiftX).toFixed(6);
-    const fy2 = (y2 + shiftY).toFixed(6);
+    const fx1 = mapX(x1).toFixed(6);
+    const fy1 = mapY(y1).toFixed(6);
+    const fx2 = mapX(x2).toFixed(6);
+    const fy2 = mapY(y2).toFixed(6);
     pushFeature(
       `line_feature('${layerInfo.lyCode}','${cCode}','${fCode}','${wCode}','${fx1}','${fy1}','${fx2}','${fy2}')`
     );
@@ -2803,10 +2805,10 @@ function buildSFCContent(fileName) {
     const cleanText = String(text || '').trim();
     if (!cleanText) return;
     const cCode = overrideColorCode || layerInfo.colCode;
-    const hVal = Math.max(0.01, hMeters);
-    const wVal = Math.max(0.01, estimateTextWidth(cleanText, hMeters));
-    const fx = (x + shiftX).toFixed(6);
-    const fy = (y + shiftY).toFixed(6);
+    const hVal = Math.max(0.5, mapLen(hMeters));
+    const wVal = Math.max(0.5, mapLen(estimateTextWidth(cleanText, hMeters)));
+    const fx = mapX(x).toFixed(6);
+    const fy = mapY(y).toFixed(6);
     pushFeature(
       `text_string_feature('${layerInfo.lyCode}','${cCode}','${TEXT_FONT_CODE}',\\'${escapeSfcString(cleanText)}\\','${fx}','${fy}','${hVal.toFixed(6)}','${wVal.toFixed(6)}','0.000000','${rotDeg.toFixed(14)}','0.00000000000000','${bPnt}','1')`
     );
@@ -2891,11 +2893,11 @@ function buildSFCContent(fileName) {
   }
 
   // =========================================================
-  // 4. DATAセクション末尾: 用紙定義 → レイヤ定義
+  // 4. DATAセクション末尾: 用紙定義（A3横固定）→ レイヤ定義
   // =========================================================
   const sheetTitle = escapeSfcString((state.projectName || '').trim() || '道路境界断面図');
-  // 図面全体がちょうど収まる m 単位のフリー用紙サイズを設定
-  pushFeature(`drawing_sheet_feature(\\'${sheetTitle}\\','9','1','${sheetW.toFixed(2)}','${sheetH.toFixed(2)}')`);
+  // 用紙種別 '2' = A3, 横置き '1', '420.00', '297.00'
+  pushFeature(`drawing_sheet_feature(\\'${sheetTitle}\\','2','1','420.00','297.00')`);
 
   for (const lyName of enabledLayerNames) {
     pushFeature(`layer_feature(\\'${escapeSfcString(lyName)}\\','1')`);
@@ -2912,7 +2914,7 @@ function buildSFCContent(fileName) {
     "        (''),",
     "        (''),",
     "        'SCADEC_API_Ver3.30$$2.0',",
-    "        'RoadBoundarySection_v1.34',",
+    "        'RoadBoundarySection_v1.35',",
     "        '');",
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));",
     'ENDSEC;',
@@ -2962,7 +2964,7 @@ function buildShareSummaryText(fmt, renamedToTxt = false) {
   const lines = [];
   if (proj) lines.push(`現場名: ${proj}`);
   const fmtLabel = fmt === 'sfc'
-    ? 'SXF (.sfc / m単位 / Shift-JIS)'
+    ? 'SXF (.sfc / A3横固定 / Shift-JIS)'
     : `DXF (.dxf / m単位 / ${(state.options.encoding || 'sjis').toUpperCase()})`;
   lines.push(`形式: ${fmtLabel}｜断面数: ${state.sections.length}断面`);
   state.sections.forEach(sec => {
