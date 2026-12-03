@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.32</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.33</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -289,18 +289,6 @@
   .format-sub {
     display: block; font-size: 9px; font-weight: 400; opacity: 0.9; margin-top: 1px;
   }
-  .scale-row {
-    display: flex; gap: 4px; align-items: center;
-  }
-  .scale-presets {
-    display: flex; gap: 3px; flex-shrink: 0;
-  }
-  .scale-presets button {
-    padding: 4px 6px; font-size: 10px;
-  }
-  .scale-presets button.active {
-    background: var(--accent-dark); border-color: var(--accent); color: #fff;
-  }
   .layer-card {
     background: var(--bg); padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
     display: flex; flex-direction: column; gap: 5px;
@@ -327,7 +315,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.32</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.33</span></div>
     <div class="header-actions">
       <button onclick="resetNewProject()" title="全断面をクリアして新規開始">新規</button>
       <button onclick="exportJSON()" title="JSON保存">保存</button>
@@ -340,7 +328,7 @@
   <div class="project-bar">
     <label for="projectNameInput">現場名</label>
     <input type="text" id="projectNameInput" placeholder="例: 姶良市〇〇町（メール件名・ファイル名に反映）" oninput="onProjectNameChange(this.value)">
-    <span class="enc-tag" id="encQuickBadge" onclick="openExportModal()" title="タップで外部出力・共有メニューを開く">DXF 1/1</span>
+    <span class="enc-tag" id="encQuickBadge" onclick="openExportModal()" title="タップで外部出力・共有メニューを開く">DXF/SJIS</span>
   </div>
 
   <div class="section-bar" id="sectionBar"></div>
@@ -462,7 +450,7 @@
           </button>
           <button type="button" class="format-btn" id="fmtBtnSfc" onclick="setExportFormat('sfc')">
             SXF形式 (.sfc)
-            <span class="format-sub">CAD製図基準 / Wingneo / mm単位</span>
+            <span class="format-sub">CAD製図基準 / Wingneo / m単位</span>
           </button>
         </div>
       </div>
@@ -479,21 +467,8 @@
             <option value="utf8">UTF-8 (AutoCAD等)</option>
           </select>
         </div>
-        <div style="grid-column: span 2;">
-          <label style="font-size:10px; color:var(--muted);">出力縮尺 1 / S（1＝実寸、50＝1/50、100＝1/100）</label>
-          <div class="scale-row">
-            <span style="font-weight:700; color:var(--accent); white-space:nowrap;">1 /</span>
-            <input type="number" id="optExportScale" value="1" step="1" min="1" max="10000" style="width:76px;" oninput="onScaleInputChange(this.value)">
-            <div class="scale-presets" id="scalePresets">
-              <button type="button" data-sc="1" onclick="setExportScale(1)">1/1</button>
-              <button type="button" data-sc="20" onclick="setExportScale(20)">1/20</button>
-              <button type="button" data-sc="50" onclick="setExportScale(50)">1/50</button>
-              <button type="button" data-sc="100" onclick="setExportScale(100)">1/100</button>
-            </div>
-          </div>
-        </div>
         <div>
-          <label style="font-size:10px; color:var(--muted);">実寸時の文字高さ (m)</label>
+          <label style="font-size:10px; color:var(--muted);">文字高さ (m)</label>
           <input type="number" id="dxfTextHeight" value="0.12" step="0.01" min="0.03" onchange="syncOptionsFromUI(); renderPreview();">
         </div>
         <div>
@@ -571,7 +546,7 @@ function encodeStringBytes(str, encoding) {
 // ==========================================
 // 2. アプリ状態管理
 // ==========================================
-const STORAGE_KEY = 'road_boundary_section_state_v132';
+const STORAGE_KEY = 'road_boundary_section_state_v133';
 
 const DEFAULT_STRUCTURES = [
   'AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B',
@@ -599,7 +574,6 @@ function createDefaultState() {
     recentStructures: [...DEFAULT_STRUCTURES],
     options: {
       exportFormat: 'dxf',
-      exportScale: 1,
       textHeight: 0.12,
       minVertDim: 0.05,
       boundaryLine: true,
@@ -643,6 +617,7 @@ function createDefaultState() {
 let state = (function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v132')
       || localStorage.getItem('road_boundary_section_state_v131')
       || localStorage.getItem('road_boundary_section_state_v130')
       || localStorage.getItem('road_boundary_section_state_v125');
@@ -651,7 +626,6 @@ let state = (function loadSavedState() {
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
         if (typeof parsed.projectName !== 'string') parsed.projectName = '';
         if (!parsed.options.exportFormat) parsed.options.exportFormat = 'dxf';
-        if (!parsed.options.exportScale || parsed.options.exportScale < 1) parsed.options.exportScale = 1;
         return parsed;
       }
     }
@@ -704,43 +678,13 @@ function setExportFormat(fmt) {
   saveStateToLocal();
 }
 
-function setExportScale(sc) {
-  const val = Math.max(1, Math.min(10000, Number(sc) || 1));
-  state.options.exportScale = val;
-  const inp = document.getElementById('optExportScale');
-  if (inp) inp.value = val;
-  updateScalePresetButtons();
-  updateEncBadge();
-  saveStateToLocal();
-}
-
-function onScaleInputChange(raw) {
-  const v = parseFloat(raw);
-  if (!isNaN(v) && v >= 1) {
-    state.options.exportScale = v;
-    updateScalePresetButtons();
-    updateEncBadge();
-    saveStateToLocal();
-  }
-}
-
-function updateScalePresetButtons() {
-  const cur = Number(state.options.exportScale) || 1;
-  document.querySelectorAll('#scalePresets button').forEach(btn => {
-    const sc = Number(btn.getAttribute('data-sc'));
-    btn.classList.toggle('active', Math.abs(sc - cur) < 1e-6);
-  });
-}
-
 function applyOptionsToUI() {
   if (!state.options) return;
   const fmt = state.options.exportFormat || 'dxf';
   const isSfc = fmt === 'sfc';
-  const sc = Math.max(1, Number(state.options.exportScale) || 1);
 
   document.getElementById('projectNameInput').value = state.projectName || '';
   document.getElementById('exportFileName').value = getDefaultExportFileName(fmt);
-  document.getElementById('optExportScale').value = sc;
   document.getElementById('dxfTextHeight').value = state.options.textHeight;
   document.getElementById('optMinVertDim').value = state.options.minVertDim;
   document.getElementById('optBoundaryLine').checked = state.options.boundaryLine;
@@ -759,7 +703,6 @@ function applyOptionsToUI() {
   document.getElementById('fmtBtnSfc').classList.toggle('active', isSfc);
   document.getElementById('btnDownloadCad').textContent = isSfc ? 'SFC保存' : 'DXF保存';
 
-  updateScalePresetButtons();
   updateEncBadge();
 }
 
@@ -767,13 +710,11 @@ function updateEncBadge() {
   const el = document.getElementById('encQuickBadge');
   if (!el) return;
   const fmt = (state.options?.exportFormat || 'dxf').toUpperCase();
-  const sc = Math.max(1, Number(state.options?.exportScale) || 1);
-  el.textContent = `${fmt} 1/${sc}`;
+  const enc = (state.options?.exportFormat === 'sfc') ? 'SJIS' : ((state.options?.encoding || 'sjis') === 'utf8' ? 'UTF-8' : 'SJIS');
+  el.textContent = `${fmt}/${enc}`;
 }
 
 function syncOptionsFromUI() {
-  const scVal = parseFloat(document.getElementById('optExportScale').value);
-  if (!isNaN(scVal) && scVal >= 1) state.options.exportScale = scVal;
   state.options.textHeight = parseFloat(document.getElementById('dxfTextHeight').value) || 0.12;
   state.options.minVertDim = parseFloat(document.getElementById('optMinVertDim').value) ?? 0.05;
   state.options.boundaryLine = document.getElementById('optBoundaryLine').checked;
@@ -783,7 +724,6 @@ function syncOptionsFromUI() {
   } else {
     state.options.encoding = 'sjis';
   }
-  updateScalePresetButtons();
   updateEncBadge();
   saveStateToLocal();
 }
@@ -2326,7 +2266,6 @@ function importJSON(e) {
         state = parsed;
         if (typeof state.projectName !== 'string') state.projectName = '';
         if (!state.options.exportFormat) state.options.exportFormat = 'dxf';
-        if (!state.options.exportScale || state.options.exportScale < 1) state.options.exportScale = 1;
         state.activeSectionIdx = 0;
         applyOptionsToUI();
         resetView();
@@ -2341,7 +2280,7 @@ function importJSON(e) {
 }
 
 // ==========================================
-// 7. DXF & SXF(.sfc) 外部出力・共有（出力縮尺 1/S 対応）
+// 7. DXF & SXF(.sfc) 外部出力・共有（m単位統一）
 // ==========================================
 function sanitizeLayerName(name, fallback) {
   const cleaned = String(name || '').replace(/[<>\\\/":;?*|,=\s']/g, '_').replace(/^_+|_+$/g, '');
@@ -2383,13 +2322,9 @@ function openExportModal() {
   document.getElementById('exportModal').classList.add('open');
 }
 
-// --- 7A. DXF (AC1009 / m単位 / 縮尺 1/S 対応) 生成 ---
+// --- 7A. DXF (AC1009 / m単位) 生成 ---
 function buildDXFContent() {
-  const scaleDenom = Math.max(1, Number(state.options.exportScale) || 1);
-  const k = 1.0 / scaleDenom; // 座標スケーリング係数 (1/S)
-  // 縮尺 1/S 時は文字・矢印も1/Sにしつつ極小化を防ぐ（実寸文字高さを1/S倍）
-  const baseTxtH = state.options.textHeight || 0.12;
-  const txtH = baseTxtH * k;
+  const txtH = state.options.textHeight || 0.12;
   const outBoundary = state.options.boundaryLine;
   const outSideLabels = state.options.sideLabels !== false;
   const arrowSz = txtH * 0.70;
@@ -2407,13 +2342,11 @@ function buildDXFContent() {
   add(2, 'HEADER');
   add(9, '$ACADVER'); add(1, 'AC1009');
   add(9, '$INSUNITS'); add(70, 6);
-  add(9, '$DIMSCALE'); add(40, scaleDenom.toFixed(4));
-  add(9, '$DIMLFAC'); add(40, scaleDenom.toFixed(4));
-  add(9, '$DIMTXT'); add(40, txtH.toFixed(5));
-  add(9, '$DIMASZ'); add(40, arrowSz.toFixed(5));
-  add(9, '$DIMEXO'); add(40, (txtH * 0.3).toFixed(5));
-  add(9, '$DIMEXE'); add(40, (txtH * 0.4).toFixed(5));
-  add(9, '$DIMGAP'); add(40, (txtH * 0.25).toFixed(5));
+  add(9, '$DIMTXT'); add(40, txtH.toFixed(4));
+  add(9, '$DIMASZ'); add(40, arrowSz.toFixed(4));
+  add(9, '$DIMEXO'); add(40, (txtH * 0.3).toFixed(4));
+  add(9, '$DIMEXE'); add(40, (txtH * 0.4).toFixed(4));
+  add(9, '$DIMGAP'); add(40, (txtH * 0.25).toFixed(4));
   add(9, '$DIMDEC'); add(70, 2);
   add(0, 'ENDSEC');
 
@@ -2422,10 +2355,10 @@ function buildDXFContent() {
 
   add(0, 'TABLE'); add(2, 'LTYPE'); add(70, 3);
   add(0, 'LTYPE'); add(2, 'CONTINUOUS'); add(70, 0); add(3, 'Solid line'); add(72, 65); add(73, 0); add(40, '0.0');
-  add(0, 'LTYPE'); add(2, 'CENTER'); add(70, 0); add(3, '____ _ ____'); add(72, 65); add(73, 4); add(40, (0.5000 * k).toFixed(5));
-  add(49, (0.3000 * k).toFixed(5)); add(49, (-0.0750 * k).toFixed(5)); add(49, (0.0500 * k).toFixed(5)); add(49, (-0.0750 * k).toFixed(5));
-  add(0, 'LTYPE'); add(2, 'DASHED'); add(70, 0); add(3, '__ __ __ __'); add(72, 65); add(73, 2); add(40, (0.1600 * k).toFixed(5));
-  add(49, (0.1000 * k).toFixed(5)); add(49, (-0.0600 * k).toFixed(5));
+  add(0, 'LTYPE'); add(2, 'CENTER'); add(70, 0); add(3, '____ _ ____'); add(72, 65); add(73, 4); add(40, '0.5000');
+  add(49, '0.3000'); add(49, '-0.0750'); add(49, '0.0500'); add(49, '-0.0750');
+  add(0, 'LTYPE'); add(2, 'DASHED'); add(70, 0); add(3, '__ __ __ __'); add(72, 65); add(73, 2); add(40, '0.1600');
+  add(49, '0.1000'); add(49, '-0.0600');
   add(0, 'ENDTAB');
 
   add(0, 'TABLE'); add(2, 'LAYER'); add(70, state.layers.length + 1);
@@ -2443,11 +2376,10 @@ function buildDXFContent() {
   add(0, 'TABLE'); add(2, 'DIMSTYLE'); add(70, 1);
   add(0, 'DIMSTYLE'); add(2, 'STANDARD'); add(70, 0);
   add(40, 1.0);
-  add(41, arrowSz.toFixed(5));
-  add(42, (txtH * 0.3).toFixed(5));
-  add(44, (txtH * 0.4).toFixed(5));
-  add(140, txtH.toFixed(5));
-  add(144, scaleDenom.toFixed(4));
+  add(41, arrowSz.toFixed(4));
+  add(42, (txtH * 0.3).toFixed(4));
+  add(44, (txtH * 0.4).toFixed(4));
+  add(140, txtH.toFixed(4));
   add(271, 2);
   add(0, 'ENDTAB');
   add(0, 'ENDSEC');
@@ -2456,13 +2388,12 @@ function buildDXFContent() {
   const entityRecords = [];
   let dimCounter = 1;
 
-  // 座標はすべて 1/S スケーリングして出力（寸法表示テキストは実測値 val を保持）
   const pushLine = (layerName, x1, y1, x2, y2, ltype = null, color = null) => {
     if (Math.hypot(x2 - x1, y2 - y1) < 1e-6) return;
     const rec = [
       [0, 'LINE'], [8, layerName],
-      [10, (x1 * k).toFixed(5)], [20, (y1 * k).toFixed(5)], [30, '0.0'],
-      [11, (x2 * k).toFixed(5)], [21, (y2 * k).toFixed(5)], [31, '0.0']
+      [10, x1.toFixed(4)], [20, y1.toFixed(4)], [30, '0.0'],
+      [11, x2.toFixed(4)], [21, y2.toFixed(4)], [31, '0.0']
     ];
     if (ltype) rec.push([6, ltype]);
     if (color) rec.push([62, color]);
@@ -2482,26 +2413,23 @@ function buildDXFContent() {
     }
     const pairs = [
       [0, 'TEXT'], [8, layerName],
-      [10, insX.toFixed(5)], [20, insY.toFixed(5)], [30, '0.0'],
-      [40, h.toFixed(5)], [1, text]
+      [10, insX.toFixed(4)], [20, insY.toFixed(4)], [30, '0.0'],
+      [40, h.toFixed(4)], [1, text]
     ];
     if (rot !== 0) pairs.push([50, rot.toFixed(1)]);
     if (color) pairs.push([62, color]);
     return pairs;
   };
 
-  const pushText = (layerName, x, y, hRaw, text, alignCenter = true, rot = 0, color = null) => {
+  const pushText = (layerName, x, y, h, text, alignCenter = true, rot = 0, color = null) => {
     if (!text || !String(text).trim()) return;
-    const sx = x * k;
-    const sy = y * k;
-    const sh = hRaw * k;
     if (alignCenter) {
-      entityRecords.push(makeCenteredTextPairs(layerName, sx, sy, sh, text, rot, color));
+      entityRecords.push(makeCenteredTextPairs(layerName, x, y, h, text, rot, color));
     } else {
       const rec = [
         [0, 'TEXT'], [8, layerName],
-        [10, sx.toFixed(5)], [20, sy.toFixed(5)], [30, '0.0'],
-        [40, sh.toFixed(5)], [1, text]
+        [10, x.toFixed(4)], [20, y.toFixed(4)], [30, '0.0'],
+        [40, h.toFixed(4)], [1, text]
       ];
       if (rot !== 0) rec.push([50, rot.toFixed(1)]);
       if (color) rec.push([62, color]);
@@ -2512,19 +2440,16 @@ function buildDXFContent() {
   const pushHorizontalDim = (layerName, x1, y1, x2, y2, dimY, val) => {
     const bName = `*D${dimCounter++}`;
     const label = fmtDimVal(val);
-    const sx1 = x1 * k, sy1 = y1 * k;
-    const sx2 = x2 * k, sy2 = y2 * k;
-    const sDimY = dimY * k;
-    const midX = (sx1 + sx2) / 2;
+    const midX = (x1 + x2) / 2;
     const extOver = txtH * 0.35;
     const bEnts = [];
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,sx1.toFixed(5)],[20,(sy1+0.03*k).toFixed(5)],[11,sx1.toFixed(5)],[21,(sDimY+extOver).toFixed(5)]);
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,sx2.toFixed(5)],[20,(sy2+0.03*k).toFixed(5)],[11,sx2.toFixed(5)],[21,(sDimY+extOver).toFixed(5)]);
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,sx1.toFixed(5)],[20,sDimY.toFixed(5)],[11,sx2.toFixed(5)],[21,sDimY.toFixed(5)]);
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,x1.toFixed(4)],[20,(y1+0.03).toFixed(4)],[11,x1.toFixed(4)],[21,(dimY+extOver).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,x2.toFixed(4)],[20,(y2+0.03).toFixed(4)],[11,x2.toFixed(4)],[21,(dimY+extOver).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,x1.toFixed(4)],[20,dimY.toFixed(4)],[11,x2.toFixed(4)],[21,dimY.toFixed(4)]);
     const t = arrowSz * 0.45;
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(sx1-t).toFixed(5)],[20,(sDimY-t).toFixed(5)],[11,(sx1+t).toFixed(5)],[21,(sDimY+t).toFixed(5)]);
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(sx2-t).toFixed(5)],[20,(sDimY-t).toFixed(5)],[11,(sx2+t).toFixed(5)],[21,(sDimY+t).toFixed(5)]);
-    const textY = sDimY + txtH * 0.25;
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(x1-t).toFixed(4)],[20,(dimY-t).toFixed(4)],[11,(x1+t).toFixed(4)],[21,(dimY+t).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(x2-t).toFixed(4)],[20,(dimY-t).toFixed(4)],[11,(x2+t).toFixed(4)],[21,(dimY+t).toFixed(4)]);
+    const textY = dimY + txtH * 0.25;
     const txtPairs = makeCenteredTextPairs('0', midX, textY, txtH, label, 0, 0);
     txtPairs.forEach(p => bEnts.push(p));
 
@@ -2535,10 +2460,10 @@ function buildDXFContent() {
       [2, bName], [3, 'STANDARD'],
       [70, 32],
       [1, label],
-      [10, sx2.toFixed(5)], [20, sDimY.toFixed(5)], [30, '0.0'],
-      [11, midX.toFixed(5)], [21, textY.toFixed(5)], [31, '0.0'],
-      [13, sx1.toFixed(5)], [23, sy1.toFixed(5)], [33, '0.0'],
-      [14, sx2.toFixed(5)], [24, sy2.toFixed(5)], [34, '0.0'],
+      [10, x2.toFixed(4)], [20, dimY.toFixed(4)], [30, '0.0'],
+      [11, midX.toFixed(4)], [21, textY.toFixed(4)], [31, '0.0'],
+      [13, x1.toFixed(4)], [23, y1.toFixed(4)], [33, '0.0'],
+      [14, x2.toFixed(4)], [24, y2.toFixed(4)], [34, '0.0'],
       [50, '0.0']
     ]);
   };
@@ -2546,18 +2471,17 @@ function buildDXFContent() {
   const pushVerticalDim = (layerName, x, y1, y2, dimX, val) => {
     const bName = `*D${dimCounter++}`;
     const label = fmtDimVal(val);
-    const sx = x * k, sy1 = y1 * k, sy2 = y2 * k, sDimX = dimX * k;
-    const midY = (sy1 + sy2) / 2;
-    const sgn = sDimX >= sx ? 1 : -1;
+    const midY = (y1 + y2) / 2;
+    const sgn = dimX >= x ? 1 : -1;
     const extOver = txtH * 0.35;
     const bEnts = [];
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(sx+sgn*0.03*k).toFixed(5)],[20,sy1.toFixed(5)],[11,(sDimX+sgn*extOver).toFixed(5)],[21,sy1.toFixed(5)]);
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(sx+sgn*0.03*k).toFixed(5)],[20,sy2.toFixed(5)],[11,(sDimX+sgn*extOver).toFixed(5)],[21,sy2.toFixed(5)]);
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,sDimX.toFixed(5)],[20,sy1.toFixed(5)],[11,sDimX.toFixed(5)],[21,sy2.toFixed(5)]);
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(x+sgn*0.03).toFixed(4)],[20,y1.toFixed(4)],[11,(dimX+sgn*extOver).toFixed(4)],[21,y1.toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(x+sgn*0.03).toFixed(4)],[20,y2.toFixed(4)],[11,(dimX+sgn*extOver).toFixed(4)],[21,y2.toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,dimX.toFixed(4)],[20,y1.toFixed(4)],[11,dimX.toFixed(4)],[21,y2.toFixed(4)]);
     const t = arrowSz * 0.45;
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(sDimX-t).toFixed(5)],[20,(sy1-t).toFixed(5)],[11,(sDimX+t).toFixed(5)],[21,(sy1+t).toFixed(5)]);
-    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(sDimX-t).toFixed(5)],[20,(sy2-t).toFixed(5)],[11,(sDimX+t).toFixed(5)],[21,(sy2+t).toFixed(5)]);
-    const tx = sDimX - txtH * 0.55;
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(dimX-t).toFixed(4)],[20,(y1-t).toFixed(4)],[11,(dimX+t).toFixed(4)],[21,(y1+t).toFixed(4)]);
+    bEnts.push([0,'LINE'],[8,'0'],[62,0],[10,(dimX-t).toFixed(4)],[20,(y2-t).toFixed(4)],[11,(dimX+t).toFixed(4)],[21,(y2+t).toFixed(4)]);
+    const tx = dimX - txtH * 0.55;
     const txtPairs = makeCenteredTextPairs('0', tx, midY, txtH, label, 90, 0);
     txtPairs.forEach(p => bEnts.push(p));
 
@@ -2568,10 +2492,10 @@ function buildDXFContent() {
       [2, bName], [3, 'STANDARD'],
       [70, 32],
       [1, label],
-      [10, sDimX.toFixed(5)], [20, sy2.toFixed(5)], [30, '0.0'],
-      [11, tx.toFixed(5)], [21, midY.toFixed(5)], [31, '0.0'],
-      [13, sx.toFixed(5)], [23, sy1.toFixed(5)], [33, '0.0'],
-      [14, sx.toFixed(5)], [24, sy2.toFixed(5)], [34, '0.0'],
+      [10, dimX.toFixed(4)], [20, y2.toFixed(4)], [30, '0.0'],
+      [11, tx.toFixed(4)], [21, midY.toFixed(4)], [31, '0.0'],
+      [13, x.toFixed(4)], [23, y1.toFixed(4)], [33, '0.0'],
+      [14, x.toFixed(4)], [24, y2.toFixed(4)], [34, '0.0'],
       [50, '90.0']
     ]);
   };
@@ -2583,7 +2507,7 @@ function buildDXFContent() {
   let globalMaxX = 0;
 
   state.sections.forEach((sec, idx) => {
-    const geo = computeSectionGeometry(sec, state.flipped, false, baseTxtH);
+    const geo = computeSectionGeometry(sec, state.flipped, false, txtH);
     const offsetY = (idx === 0 ? 0 : cursorTopY - geo.bounds.maxY);
 
     if (idx === 0) {
@@ -2597,7 +2521,7 @@ function buildDXFContent() {
     globalBotY = geo.bounds.minY + offsetY;
 
     if (layerMap.text.enabled) {
-      pushText(layerMap.text.safeName, geo.bounds.minX + 0.25, geo.bounds.maxY + offsetY - 0.12, baseTxtH * 1.25, sec.name, false);
+      pushText(layerMap.text.safeName, geo.bounds.minX + 0.25, geo.bounds.maxY + offsetY - 0.12, txtH * 1.25, sec.name, false);
     }
 
     if (layerMap.surface.enabled) {
@@ -2626,7 +2550,7 @@ function buildDXFContent() {
         pushLine(layerMap.text.safeName, dv.x, dv.yTop + offsetY, dv.x, dv.yBot + offsetY, 'DASHED');
       }
       for (const lb of geo.labels) {
-        pushText(layerMap.text.safeName, lb.x, lb.y + offsetY, baseTxtH, lb.text, true);
+        pushText(layerMap.text.safeName, lb.x, lb.y + offsetY, txtH, lb.text, true);
       }
     }
 
@@ -2638,15 +2562,15 @@ function buildDXFContent() {
   }
 
   if (outSideLabels && layerMap.text.enabled && state.sections.length > 0) {
-    const headerY = globalTopY + baseTxtH * 0.8;
+    const headerY = globalTopY + txtH * 0.8;
     const leftLabel = state.flipped ? '申請地側' : '道路側';
     const rightLabel = state.flipped ? '道路側' : '申請地側';
-    pushText(layerMap.text.safeName, 0, headerY, baseTxtH * 1.15, '官民境界', true, 0, 1);
+    pushText(layerMap.text.safeName, 0, headerY, txtH * 1.15, '官民境界', true, 0, 1);
     if (globalMinX < -0.3) {
-      pushText(layerMap.text.safeName, globalMinX * 0.55, headerY, baseTxtH * 1.1, leftLabel, true);
+      pushText(layerMap.text.safeName, globalMinX * 0.55, headerY, txtH * 1.1, leftLabel, true);
     }
     if (globalMaxX > 0.3) {
-      pushText(layerMap.text.safeName, globalMaxX * 0.55, headerY, baseTxtH * 1.1, rightLabel, true);
+      pushText(layerMap.text.safeName, globalMaxX * 0.55, headerY, txtH * 1.1, rightLabel, true);
     }
   }
 
@@ -2679,7 +2603,7 @@ function buildDXFContent() {
   return lines.join('\r\n') + '\r\n';
 }
 
-// --- 7B. SXF (.sfc / SCADEC Level 2 Feature Mode / mm単位 / 縮尺 1/S 対応) 生成 ---
+// --- 7B. SXF (.sfc / SCADEC Level 2 Feature Mode / m単位) 生成 ---
 function escapeSfcString(str) {
   return String(str || '')
     .replace(/[\r\n]+/g, ' ')
@@ -2716,15 +2640,11 @@ function getSxfColorCodeByAci(aci) {
 }
 
 function buildSFCContent(fileName) {
-  const scaleDenom = Math.max(1, Number(state.options.exportScale) || 1);
-  // SXF（CAD製図基準）はモデル空間実寸(mm)または用紙スケーリング(1/S)に対応
-  // 座標スケーリング係数: (1000mm / S)
-  const MM_PER_M = 1000.0 / scaleDenom;
-  const baseTxtH = state.options.textHeight || 0.12;
-  const txtH = baseTxtH; // ジオメトリ配置上の相対高さ（実際の出力mmは baseTxtH * MM_PER_M）
+  const txtH = state.options.textHeight || 0.12;
   const outBoundary = state.options.boundaryLine;
   const outSideLabels = state.options.sideLabels !== false;
   const arrowSz = txtH * 0.70;
+  const UNIT = 1.0; // DXF同様にm（メートル）単位で出力
 
   let nextId = 10;
   const allocId = () => {
@@ -2791,7 +2711,7 @@ function buildSFCContent(fileName) {
   }
 
   // =========================================================
-  // 2. 作図要素フィーチャの生成（縮尺 1/S に応じて mm座標へ変換）
+  // 2. 作図要素フィーチャの生成（m単位座標で出力）
   // =========================================================
   const addSfcLine = (layerInfo, x1, y1, x2, y2, ltype = 'CONTINUOUS', overrideColorCode = null, isThin = false) => {
     if (!layerInfo || !layerInfo.enabled || layerInfo.lyCode <= 0) return;
@@ -2800,7 +2720,7 @@ function buildSFCContent(fileName) {
     const fCode = LTYPE_CODE[ltype] || 1;
     const wCode = isThin ? WIDTH_THIN : WIDTH_MAIN;
     pushFeature(
-      `line_feature('${layerInfo.lyCode}','${cCode}','${fCode}','${wCode}','${(x1 * MM_PER_M).toFixed(6)}','${(y1 * MM_PER_M).toFixed(6)}','${(x2 * MM_PER_M).toFixed(6)}','${(y2 * MM_PER_M).toFixed(6)}')`
+      `line_feature('${layerInfo.lyCode}','${cCode}','${fCode}','${wCode}','${(x1 * UNIT).toFixed(6)}','${(y1 * UNIT).toFixed(6)}','${(x2 * UNIT).toFixed(6)}','${(y2 * UNIT).toFixed(6)}')`
     );
   };
 
@@ -2810,10 +2730,10 @@ function buildSFCContent(fileName) {
     const cleanText = String(text || '').trim();
     if (!cleanText) return;
     const cCode = overrideColorCode || layerInfo.colCode;
-    const hMm = Math.max(0.5, hMeters * MM_PER_M);
-    const wMm = Math.max(0.5, estimateTextWidth(cleanText, hMeters) * MM_PER_M);
+    const hVal = Math.max(0.01, hMeters * UNIT);
+    const wVal = Math.max(0.01, estimateTextWidth(cleanText, hMeters) * UNIT);
     pushFeature(
-      `text_string_feature('${layerInfo.lyCode}','${cCode}','${TEXT_FONT_CODE}',\\'${escapeSfcString(cleanText)}\\','${(x * MM_PER_M).toFixed(6)}','${(y * MM_PER_M).toFixed(6)}','${hMm.toFixed(6)}','${wMm.toFixed(6)}','0.000000','${rotDeg.toFixed(14)}','0.00000000000000','${bPnt}','1')`
+      `text_string_feature('${layerInfo.lyCode}','${cCode}','${TEXT_FONT_CODE}',\\'${escapeSfcString(cleanText)}\\','${(x * UNIT).toFixed(6)}','${(y * UNIT).toFixed(6)}','${hVal.toFixed(6)}','${wVal.toFixed(6)}','0.000000','${rotDeg.toFixed(14)}','0.00000000000000','${bPnt}','1')`
     );
   };
 
@@ -2920,7 +2840,6 @@ function buildSFCContent(fileName) {
   // 3. DATAセクション末尾: 用紙定義 → レイヤ定義
   // =========================================================
   const sheetTitle = escapeSfcString((state.projectName || '').trim() || '道路境界断面図');
-  // A3横(420x297mm)を基本用紙サイズとして設定
   pushFeature(`drawing_sheet_feature(\\'${sheetTitle}\\','3','1','420','297')`);
 
   for (const lyName of enabledLayerNames) {
@@ -2938,7 +2857,7 @@ function buildSFCContent(fileName) {
     "        (''),",
     "        (''),",
     "        'SCADEC_API_Ver3.30$$2.0',",
-    "        'RoadBoundarySection_v1.32',",
+    "        'RoadBoundarySection_v1.33',",
     "        '');",
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));",
     'ENDSEC;',
@@ -2985,12 +2904,11 @@ function downloadCadFile() {
 
 function buildShareSummaryText(fmt, renamedToTxt = false) {
   const proj = (state.projectName || '').trim();
-  const sc = Math.max(1, Number(state.options.exportScale) || 1);
   const lines = [];
   if (proj) lines.push(`現場名: ${proj}`);
   const fmtLabel = fmt === 'sfc'
-    ? `SXF (.sfc / mm単位 / 縮尺1/${sc} / Shift-JIS)`
-    : `DXF (.dxf / m単位 / 縮尺1/${sc} / ${(state.options.encoding || 'sjis').toUpperCase()})`;
+    ? 'SXF (.sfc / m単位 / Shift-JIS)'
+    : `DXF (.dxf / m単位 / ${(state.options.encoding || 'sjis').toUpperCase()})`;
   lines.push(`形式: ${fmtLabel}｜断面数: ${state.sections.length}断面`);
   state.sections.forEach(sec => {
     const rSum = (sec.road || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
