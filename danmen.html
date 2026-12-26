@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.47</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.48</title>
 <style>
   :root {
     --bg: #ffffff; --panel: #f1f5f9; --border: #475569;
@@ -53,7 +53,9 @@
     padding: 2px 6px; border-radius: 4px; font-size: 10.5px; white-space: nowrap;
     background: #fff; border: 1.5px solid #64748b; color: var(--text);
     display: inline-flex; align-items: center; gap: 3px;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
+  .sec-tab.sec-add-btn { min-width: 26px; justify-content: center; padding: 2px 7px; font-weight: 900; }
   .sec-tab.active { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
   .sec-dot { width: 5px; height: 5px; border-radius: 50%; background: #ea580c; display: inline-block; }
   .sec-tab.active .sec-dot { background: #fde047; }
@@ -213,7 +215,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.47</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.48</span></div>
     <div class="header-actions">
       <button id="undoBtn" onclick="undoAction()" disabled title="直前の操作を取り消す">↩戻す</button>
       <button onclick="resetNewProject()">新規</button>
@@ -388,7 +390,7 @@ function encodeStringBytes(str, encoding) {
   return new Uint8Array(out);
 }
 
-const STORAGE_KEY = 'road_boundary_section_state_v147';
+const STORAGE_KEY = 'road_boundary_section_state_v148';
 const DEFAULT_STRUCTURES = ['AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B', 'CB', '擁壁', '間知BL', '法面', '土', '張コン', 'コンクリート', 'AS舗装', '地先境界B'];
 const FIXED_CAD_COLORS = {
   surface: { aci: 7, sxf: 1 }, dimH: { aci: 4, sxf: 5 }, dimV: { aci: 4, sxf: 5 },
@@ -404,7 +406,7 @@ function createDefaultState() {
     recentStructures: [...DEFAULT_STRUCTURES],
     options: { exportFormat: 'dxf', textHeight: 0.12, minVertDim: 0.05, boundaryLine: true, sideLabels: true, encoding: 'sjis' },
     sections: [{
-      name: '測点1',
+      name: '断面1',
       road: [
         { dx: 4.50, dyType: '-', dyVal: 0.09, type: 'AS車道', dualBranches: [] },
         { dx: 0.30, dyType: '-', dyVal: 0.02, type: 'L型側溝', dualBranches: [] },
@@ -439,6 +441,7 @@ let state = (function loadSavedState() {
   const def = createDefaultState();
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v147')
       || localStorage.getItem('road_boundary_section_state_v146')
       || localStorage.getItem('road_boundary_section_state_v145')
       || localStorage.getItem('road_boundary_section_state_v144')
@@ -1131,13 +1134,83 @@ function promoteRecentStructure(st) {
   state.recentStructures = [st, ...state.recentStructures.filter(x => x !== st)].slice(0, 18);
 }
 
+let secLongPressTimer = null;
+let secLongPressFired = false;
+let secPressStart = null;
+let secPressIdx = null;
+let secIgnoreClickUntil = 0;
+
+function cancelSectionLongPress() {
+  if (secLongPressTimer !== null) {
+    clearTimeout(secLongPressTimer);
+    secLongPressTimer = null;
+  }
+  secPressStart = null;
+  secPressIdx = null;
+}
+
+function onSectionTabClick(e, idx) {
+  if (secLongPressFired || Date.now() < secIgnoreClickUntil) {
+    e.preventDefault();
+    e.stopPropagation();
+    secLongPressFired = false;
+    return;
+  }
+  selectSection(idx);
+}
+
+(function setupSectionBarLongPress() {
+  const bar = document.getElementById('sectionBar');
+  if (!bar) return;
+
+  bar.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const tab = e.target.closest('.sec-tab[data-sec-idx]');
+    if (!tab) return;
+    const idx = parseInt(tab.getAttribute('data-sec-idx'), 10);
+    if (isNaN(idx)) return;
+    cancelSectionLongPress();
+    secLongPressFired = false;
+    secPressIdx = idx;
+    secPressStart = { x: e.clientX, y: e.clientY };
+    secLongPressTimer = setTimeout(() => {
+      const targetIdx = secPressIdx;
+      secLongPressTimer = null;
+      secPressStart = null;
+      secPressIdx = null;
+      if (targetIdx === null || !state.sections[targetIdx]) return;
+      secLongPressFired = true;
+      secIgnoreClickUntil = Date.now() + 800;
+      if (navigator.vibrate) { try { navigator.vibrate(25); } catch (err) {} }
+      renameSection(targetIdx);
+      secIgnoreClickUntil = Date.now() + 400;
+      setTimeout(() => { secLongPressFired = false; }, 50);
+    }, 500);
+  });
+
+  bar.addEventListener('pointermove', e => {
+    if (!secPressStart) return;
+    if (Math.hypot(e.clientX - secPressStart.x, e.clientY - secPressStart.y) > 8) {
+      cancelSectionLongPress();
+    }
+  });
+
+  bar.addEventListener('pointerup', cancelSectionLongPress);
+  bar.addEventListener('pointercancel', cancelSectionLongPress);
+  bar.addEventListener('pointerleave', cancelSectionLongPress);
+  bar.addEventListener('scroll', cancelSectionLongPress, { passive: true });
+  bar.addEventListener('contextmenu', e => {
+    if (e.target.closest('.sec-tab[data-sec-idx]')) e.preventDefault();
+  });
+})();
+
 function renderSectionBar() {
   const bar = document.getElementById('sectionBar');
   let html = state.sections.map((s, idx) => {
     const hasD = [...(s.road || []), ...(s.private || [])].some(seg => seg.dualBranches?.length > 0);
-    return `<button class="sec-tab ${idx === state.activeSectionIdx ? 'active' : ''}" data-sec-idx="${idx}" onclick="selectSection(${idx})">${escapeHtml(s.name)}${hasD ? '<span class="sec-dot"></span>' : ''}</button>`;
+    return `<button class="sec-tab ${idx === state.activeSectionIdx ? 'active' : ''}" data-sec-idx="${idx}" title="タップで切替・長押しで名称変更" onclick="onSectionTabClick(event, ${idx})">${escapeHtml(s.name)}${hasD ? '<span class="sec-dot"></span>' : ''}</button>`;
   }).join('');
-  html += `<button class="sec-tab" onclick="addSection()">＋断面</button><div class="sec-tools"><button onclick="duplicateSection()">複製</button><button onclick="renameSection()">名称</button>${state.sections.length > 1 ? `<button class="danger" onclick="deleteSection()">削除</button>` : ''}</div>`;
+  html += `<button class="sec-tab sec-add-btn" onclick="addSection()" title="新規断面を追加" aria-label="新規断面を追加">＋</button><div class="sec-tools"><button onclick="duplicateSection()">複製</button>${state.sections.length > 1 ? `<button class="danger" onclick="deleteSection()">削除</button>` : ''}</div>`;
   bar.innerHTML = html;
   const actTab = bar.querySelector('.sec-tab.active');
   if (actTab?.scrollIntoView) actTab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -1263,18 +1336,52 @@ function renderAll() { saveStateToLocal(); updateUndoButton(); renderSectionBar(
 function resetNewProject() {
   if (!confirm('現在の全断面データと現場名を消去して、新規の空現場を開始しますか？')) return;
   pushUndoSnapshot();
-  state = { projectName: '', activeSectionIdx: 0, activeSide: 'road', flipped: false, recentStructures: state.recentStructures, options: state.options, sections: [{ name: '測点1', road: [], private: [] }], layers: state.layers };
+  state = { projectName: '', activeSectionIdx: 0, activeSide: 'road', flipped: false, recentStructures: state.recentStructures, options: state.options, sections: [{ name: '断面1', road: [], private: [] }], layers: state.layers };
   applyOptionsToUI(); cancelEdit(); resetViewAuto(); renderAll();
 }
-function selectSection(idx) { state.activeSectionIdx = idx; cancelEdit(); resetViewAuto(); renderAll(); }
-function addSection() { pushUndoSnapshot(); state.sections.push({ name: `測点${state.sections.length + 1}`, road: [], private: [] }); state.activeSectionIdx = state.sections.length - 1; cancelEdit(); resetViewAuto(); renderAll(); }
-function duplicateSection() {
-  pushUndoSnapshot(); const copy = JSON.parse(JSON.stringify(state.sections[state.activeSectionIdx])); copy.name = `測点${state.sections.length + 1}`;
-  state.sections.push(copy); state.activeSectionIdx = state.sections.length - 1; cancelEdit(); resetViewAuto(); renderAll();
+function getNextSectionName() {
+  let maxNum = 0;
+  state.sections.forEach(s => {
+    const m = String(s.name || '').trim().match(/^断面(\d+)$/);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (n > maxNum) maxNum = n;
+    }
+  });
+  return `断面${maxNum + 1}`;
 }
-function renameSection() {
-  const sec = state.sections[state.activeSectionIdx], nn = prompt('測点名を入力してください', sec.name);
-  if (nn && nn.trim() && nn.trim() !== sec.name) { pushUndoSnapshot(); sec.name = nn.trim(); renderAll(); }
+function selectSection(idx) { state.activeSectionIdx = idx; cancelEdit(); resetViewAuto(); renderAll(); }
+function addSection() {
+  const defaultName = getNextSectionName();
+  const nn = prompt('新規断面の名称を入力してください', defaultName);
+  if (nn === null) return;
+  const name = nn.trim() || defaultName;
+  pushUndoSnapshot();
+  state.sections.push({ name, road: [], private: [] });
+  state.activeSectionIdx = state.sections.length - 1;
+  cancelEdit(); resetViewAuto(); renderAll();
+}
+function duplicateSection() {
+  const defaultName = getNextSectionName();
+  const nn = prompt('複製する断面の名称を入力してください', defaultName);
+  if (nn === null) return;
+  const name = nn.trim() || defaultName;
+  pushUndoSnapshot();
+  const copy = JSON.parse(JSON.stringify(state.sections[state.activeSectionIdx]));
+  copy.name = name;
+  state.sections.push(copy);
+  state.activeSectionIdx = state.sections.length - 1;
+  cancelEdit(); resetViewAuto(); renderAll();
+}
+function renameSection(idx = state.activeSectionIdx) {
+  const sec = state.sections[idx];
+  if (!sec) return;
+  const nn = prompt('断面名を入力してください', sec.name);
+  if (nn && nn.trim() && nn.trim() !== sec.name) {
+    pushUndoSnapshot();
+    sec.name = nn.trim();
+    renderAll();
+  }
 }
 function deleteSection() {
   if (state.sections.length <= 1 || !confirm('この断面を削除しますか？')) return;
@@ -1707,7 +1814,7 @@ function buildSFCContent(fileName) {
   return [
     'ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),", "        '2;1');",
     `FILE_NAME('${escapeStepHdr(fileName)}',`, `        '${new Date().toISOString().slice(0, 19)}',`,
-    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.47',", "        '');",
+    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.48',", "        '');",
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));", 'ENDSEC;', 'DATA;', ...feats, 'ENDSEC;', 'END-ISO-10303-21;'
   ].join('\r\n') + '\r\n';
 }
