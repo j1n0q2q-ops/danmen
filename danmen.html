@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.45</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.46</title>
 <style>
   :root {
     --bg: #ffffff; --panel: #f1f5f9; --border: #475569;
@@ -217,7 +217,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.45</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.46</span></div>
     <div class="header-actions">
       <button id="undoBtn" onclick="undoAction()" disabled title="直前の操作を取り消す">↩戻す</button>
       <button onclick="resetNewProject()">新規</button>
@@ -393,7 +393,7 @@ function encodeStringBytes(str, encoding) {
   return new Uint8Array(out);
 }
 
-const STORAGE_KEY = 'road_boundary_section_state_v145';
+const STORAGE_KEY = 'road_boundary_section_state_v146';
 const DEFAULT_STRUCTURES = ['AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B', 'CB', '擁壁', '間知BL', '法面', '土', '張コン', 'コンクリート', 'AS舗装', '地先境界B'];
 const FIXED_CAD_COLORS = {
   surface: { aci: 7, sxf: 1 }, dimH: { aci: 4, sxf: 5 }, dimV: { aci: 4, sxf: 5 },
@@ -444,6 +444,7 @@ let state = (function loadSavedState() {
   const def = createDefaultState();
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v145')
       || localStorage.getItem('road_boundary_section_state_v144')
       || localStorage.getItem('road_boundary_section_state_v143')
       || localStorage.getItem('road_boundary_section_state_v142')
@@ -560,7 +561,7 @@ let formState = {
   dxStr: '', dyStr: 'L', hypLStr: '', hypSubType: 'dy', hypSubStr: '',
   editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null
 };
-let viewTransform = { scale: 1, tx: 0, ty: 0, initialized: false, mode: 'fit' };
+let viewTransform = { scale: 1, tx: 0, ty: 0, effH: 0.12, initialized: false, mode: 'fit' };
 
 function round2(val) { return Math.round(Math.abs(val) * 100 + 1e-9) / 100; }
 
@@ -864,39 +865,74 @@ function renderPreview() {
   const sw = rect.width || 360, sh = rect.height || 180, topPad = 4, footH = 16;
   const singleMode = formState.dockOpen;
 
-  const buildComp = (effH) => {
-    const items = [];
-    const targetList = singleMode ? [{ sec: state.sections[state.activeSectionIdx], idx: state.activeSectionIdx }] : state.sections.map((sec, idx) => ({ sec, idx }));
-    let curTopY = 0, aMinX = -2, aMaxX = 2, aMaxY = 0, aMinY = 0;
-    targetList.forEach(({ sec, idx }, pos) => {
-      const geo = computeSectionGeometry(sec, state.flipped, idx === state.activeSectionIdx, effH);
-      const offY = (singleMode || pos === 0) ? 0 : (curTopY - geo.bounds.maxY);
-      const topY = geo.bounds.maxY + offY, botY = geo.bounds.minY + offY;
-      if (pos === 0) { aMinX = geo.bounds.minX; aMaxX = geo.bounds.maxX; aMaxY = topY; }
-      else { aMinX = Math.min(aMinX, geo.bounds.minX); aMaxX = Math.max(aMaxX, geo.bounds.maxX); }
-      aMinY = botY;
-      items.push({ sec, idx, geo, offsetY: offY, topY, botY });
-      curTopY = botY - 1.15;
-    });
-    return { items, minX: aMinX, maxX: aMaxX, minY: aMinY, maxY: aMaxY };
+  const buildComp = (curEffH) => {
+    const actIdx = Math.max(0, Math.min(state.activeSectionIdx, state.sections.length - 1));
+    if (singleMode) {
+      const sec = state.sections[actIdx];
+      const geo = computeSectionGeometry(sec, state.flipped, true, curEffH);
+      return {
+        items: [{ sec, idx: actIdx, geo, offsetY: 0, topY: geo.bounds.maxY, botY: geo.bounds.minY }],
+        minX: geo.bounds.minX, maxX: geo.bounds.maxX, minY: geo.bounds.minY, maxY: geo.bounds.maxY
+      };
+    }
+    const geos = state.sections.map((sec, idx) => ({
+      sec, idx, geo: computeSectionGeometry(sec, state.flipped, idx === actIdx, curEffH)
+    }));
+    const placed = new Array(geos.length);
+    const actItem = geos[actIdx];
+    placed[actIdx] = {
+      sec: actItem.sec, idx: actItem.idx, geo: actItem.geo,
+      offsetY: 0, topY: actItem.geo.bounds.maxY, botY: actItem.geo.bounds.minY
+    };
+    for (let p = actIdx - 1; p >= 0; p--) {
+      const cur = geos[p];
+      const offY = (placed[p + 1].topY + 1.15) - cur.geo.bounds.minY;
+      placed[p] = {
+        sec: cur.sec, idx: cur.idx, geo: cur.geo,
+        offsetY: offY, topY: cur.geo.bounds.maxY + offY, botY: cur.geo.bounds.minY + offY
+      };
+    }
+    for (let p = actIdx + 1; p < geos.length; p++) {
+      const cur = geos[p];
+      const offY = (placed[p - 1].botY - 1.15) - cur.geo.bounds.maxY;
+      placed[p] = {
+        sec: cur.sec, idx: cur.idx, geo: cur.geo,
+        offsetY: offY, topY: cur.geo.bounds.maxY + offY, botY: cur.geo.bounds.minY + offY
+      };
+    }
+    let aMinX = placed[0].geo.bounds.minX, aMaxX = placed[0].geo.bounds.maxX;
+    for (let p = 1; p < placed.length; p++) {
+      aMinX = Math.min(aMinX, placed[p].geo.bounds.minX);
+      aMaxX = Math.max(aMaxX, placed[p].geo.bounds.maxX);
+    }
+    return { items: placed, minX: aMinX, maxX: aMaxX, minY: placed[placed.length - 1].botY, maxY: placed[0].topY };
   };
 
+  let comp = null;
+  let effH = viewTransform.effH || 0.12;
   if (!viewTransform.initialized || (singleMode && viewTransform.mode === 'auto')) {
     const uH = Math.max(60, sh - topPad - footH - 8);
-    const c0 = buildComp(0.12);
-    const box0 = getTargetViewportBox(c0, singleMode);
-    const sc0 = Math.max(5, Math.min(260, Math.min((sw - 16) / Math.max(1.2, box0.maxX - box0.minX), uH / Math.max(0.8, box0.maxY - box0.minY))));
-    const c1 = buildComp(Math.max(0.08, 10.0 / Math.max(12, sc0)));
-    const box = getTargetViewportBox(c1, singleMode);
-    const sc = Math.max(5, Math.min(260, Math.min((sw - 16) / Math.max(1.2, box.maxX - box.minX), uH / Math.max(0.8, box.maxY - box.minY))));
+    const uW = Math.max(40, sw - 16);
+    effH = 0.12;
+    let box = null, sc = 1;
+    for (let iter = 0; iter < 3; iter++) {
+      comp = buildComp(effH);
+      box = getTargetViewportBox(comp, singleMode);
+      sc = Math.max(5, Math.min(260, Math.min(uW / Math.max(1.2, box.maxX - box.minX), uH / Math.max(0.8, box.maxY - box.minY))));
+      const nextEffH = Math.max(0.08, 10.0 / Math.max(12, sc));
+      if (Math.abs(nextEffH - effH) < 0.002 || iter === 2) break;
+      effH = nextEffH;
+    }
+    viewTransform.effH = effH;
     viewTransform.scale = sc;
     viewTransform.tx = sw / 2 - ((box.minX + box.maxX) / 2) * sc;
     viewTransform.ty = (topPad + (sh - topPad - footH) / 2) + ((box.minY + box.maxY) / 2) * sc;
     viewTransform.initialized = true;
+  } else {
+    comp = buildComp(effH);
   }
 
-  const s = viewTransform.scale, effH = Math.max(0.08, 10.0 / Math.max(12, s));
-  const comp = buildComp(effH), fontPx = Math.max(8.5, Math.min(12.0, s * effH * 0.95));
+  const s = viewTransform.scale, fontPx = Math.max(8.5, Math.min(12.0, s * effH * 0.95));
   const toX = x => x * s + viewTransform.tx, toY = y => -y * s + viewTransform.ty;
   const bx = toX(0);
   let out = `<line x1="${bx}" y1="0" x2="${bx}" y2="${sh - footH}" stroke="#dc2626" stroke-width="1.0" stroke-dasharray="6,3,1,3" opacity="0.85"/>`;
@@ -1683,7 +1719,7 @@ function buildSFCContent(fileName) {
   return [
     'ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),", "        '2;1');",
     `FILE_NAME('${escapeStepHdr(fileName)}',`, `        '${new Date().toISOString().slice(0, 19)}',`,
-    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.45',", "        '');",
+    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.46',", "        '');",
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));", 'ENDSEC;', 'DATA;', ...feats, 'ENDSEC;', 'END-ISO-10303-21;'
   ].join('\r\n') + '\r\n';
 }
