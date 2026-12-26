@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.48</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.49</title>
 <style>
   :root {
     --bg: #ffffff; --panel: #f1f5f9; --border: #475569;
@@ -204,9 +204,6 @@
   .modal-body { padding: 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; }
   .modal-foot { padding: 9px 12px; border-top: 1.5px solid #cbd5e1; background: #f8fafc; border-radius: 0 0 8px 8px; display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
   input[type="text"], input[type="number"], select { width: 100%; background: #fff; color: var(--text); border: 1.5px solid #64748b; border-radius: 5px; padding: 5px 6px; font-size: 12px; font-weight: 600; }
-  .format-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 7px; border: 1.5px solid #64748b; }
-  .format-btn { padding: 8px 6px; font-size: 13px; font-weight: 800; border-radius: 5px; border: 1px solid transparent; background: transparent; color: #475569; text-align: center; }
-  .format-btn.active { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
   .layer-card { background: #f8fafc; padding: 6px 8px; border-radius: 6px; border: 1.5px solid #94a3b8; display: grid; grid-template-columns: 20px 1fr 130px; gap: 6px; align-items: center; }
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
   label.chk { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; cursor: pointer; line-height: 1.35; }
@@ -215,14 +212,14 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.48</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.49</span></div>
     <div class="header-actions">
       <button id="undoBtn" onclick="undoAction()" disabled title="直前の操作を取り消す">↩戻す</button>
       <button onclick="resetNewProject()">新規</button>
       <button onclick="exportJSON()">保存</button>
       <button onclick="document.getElementById('jsonFile').click()">読込</button>
       <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)">
-      <button class="primary" onclick="openExportModal()">DXF/SFC</button>
+      <button class="primary" onclick="openExportModal()">DXF</button>
     </div>
   </header>
 
@@ -319,17 +316,10 @@
 <div class="modal-backdrop" id="exportModal">
   <div class="modal">
     <div class="modal-head">
-      <span id="exportModalTitle">外部出力・共有（全1断面）</span>
+      <span id="exportModalTitle">DXF出力・共有（全1断面）</span>
       <button onclick="closeModal('exportModal')">✕</button>
     </div>
     <div class="modal-body">
-      <div>
-        <label style="font-size:10px; font-weight:700; display:block; margin-bottom:4px;">出力ファイル形式</label>
-        <div class="format-switch">
-          <button type="button" class="format-btn active" id="fmtBtnDxf" onclick="setExportFormat('dxf')">DXF</button>
-          <button type="button" class="format-btn" id="fmtBtnSfc" onclick="setExportFormat('sfc')">SXF</button>
-        </div>
-      </div>
       <div class="form-grid">
         <div><label style="font-size:10px; font-weight:700;">ファイル名</label><input type="text" id="exportFileName" value="道路境界断面図.dxf"></div>
         <div>
@@ -390,11 +380,11 @@ function encodeStringBytes(str, encoding) {
   return new Uint8Array(out);
 }
 
-const STORAGE_KEY = 'road_boundary_section_state_v148';
+const STORAGE_KEY = 'road_boundary_section_state_v149';
 const DEFAULT_STRUCTURES = ['AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B', 'CB', '擁壁', '間知BL', '法面', '土', '張コン', 'コンクリート', 'AS舗装', '地先境界B'];
 const FIXED_CAD_COLORS = {
-  surface: { aci: 7, sxf: 1 }, dimH: { aci: 4, sxf: 5 }, dimV: { aci: 4, sxf: 5 },
-  text: { aci: 8, sxf: 8 }, boundary: { aci: 1, sxf: 2 }
+  surface: { aci: 7 }, dimH: { aci: 4 }, dimV: { aci: 4 },
+  text: { aci: 8 }, boundary: { aci: 1 }
 };
 const DEFAULT_LAYER_LABELS = {
   surface: '断面折れ線(二重含)', dimH: '水平寸法', dimV: '垂直寸法', text: '構造物名・引出破線'
@@ -404,7 +394,7 @@ function createDefaultState() {
   return {
     projectName: '', activeSectionIdx: 0, activeSide: 'road', flipped: false,
     recentStructures: [...DEFAULT_STRUCTURES],
-    options: { exportFormat: 'dxf', textHeight: 0.12, minVertDim: 0.05, boundaryLine: true, sideLabels: true, encoding: 'sjis' },
+    options: { textHeight: 0.12, minVertDim: 0.05, boundaryLine: true, sideLabels: true, encoding: 'sjis' },
     sections: [{
       name: '断面1',
       road: [
@@ -437,10 +427,78 @@ function createDefaultState() {
   };
 }
 
+function normalizeOptions(rawOpts, defOpts = createDefaultState().options) {
+  const src = (rawOpts && typeof rawOpts === 'object') ? rawOpts : {};
+  const rawTh = parseFloat(src.textHeight);
+  const rawMinV = parseFloat(src.minVertDim);
+  return {
+    textHeight: (Number.isFinite(rawTh) && rawTh > 0) ? Math.max(0.03, rawTh) : defOpts.textHeight,
+    minVertDim: (Number.isFinite(rawMinV) && rawMinV >= 0) ? rawMinV : defOpts.minVertDim,
+    boundaryLine: typeof src.boundaryLine === 'boolean' ? src.boundaryLine : defOpts.boundaryLine,
+    sideLabels: src.sideLabels !== false,
+    encoding: src.encoding === 'utf8' ? 'utf8' : 'sjis'
+  };
+}
+
+function normalizeLayers(rawLayers, defLayers = createDefaultState().layers) {
+  const byKey = new Map();
+  if (Array.isArray(rawLayers)) {
+    rawLayers.forEach(ly => {
+      if (ly && typeof ly.key === 'string' && DEFAULT_LAYER_LABELS[ly.key] && !byKey.has(ly.key)) {
+        byKey.set(ly.key, ly);
+      }
+    });
+  }
+  return defLayers.map(dl => {
+    const src = byKey.get(dl.key);
+    if (!src) return { ...dl };
+    return {
+      key: dl.key,
+      enabled: src.enabled !== false,
+      name: (typeof src.name === 'string' && src.name.trim()) ? src.name : dl.name,
+      label: DEFAULT_LAYER_LABELS[dl.key]
+    };
+  });
+}
+
+function normalizeLoadedData(p, def) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.sections) || p.sections.length === 0) return null;
+  const sections = p.sections
+    .filter(s => s && typeof s === 'object')
+    .map((s, idx) => ({
+      ...s,
+      name: (typeof s.name === 'string' && s.name.trim()) ? s.name : `断面${idx + 1}`,
+      road: Array.isArray(s.road) ? s.road : [],
+      private: Array.isArray(s.private) ? s.private : []
+    }));
+  if (sections.length === 0) return null;
+  let recent = [...def.recentStructures];
+  if (Array.isArray(p.recentStructures) && p.recentStructures.length > 0) {
+    recent = [...p.recentStructures];
+    if (recent.length < 15) {
+      for (const st of def.recentStructures) {
+        if (recent.length >= 15) break;
+        if (!recent.includes(st)) recent.push(st);
+      }
+    }
+  }
+  return {
+    projectName: typeof p.projectName === 'string' ? p.projectName : '',
+    activeSectionIdx: Math.max(0, Math.min(Number(p.activeSectionIdx) || 0, sections.length - 1)),
+    activeSide: p.activeSide === 'private' ? 'private' : 'road',
+    flipped: !!p.flipped,
+    recentStructures: recent,
+    options: normalizeOptions(p.options, def.options),
+    sections,
+    layers: normalizeLayers(p.layers, def.layers)
+  };
+}
+
 let state = (function loadSavedState() {
   const def = createDefaultState();
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v148')
       || localStorage.getItem('road_boundary_section_state_v147')
       || localStorage.getItem('road_boundary_section_state_v146')
       || localStorage.getItem('road_boundary_section_state_v145')
@@ -451,28 +509,8 @@ let state = (function loadSavedState() {
       || localStorage.getItem('road_boundary_section_state_v131')
       || localStorage.getItem('road_boundary_section_state_v130');
     if (raw) {
-      const p = JSON.parse(raw);
-      if (p && Array.isArray(p.sections) && p.sections.length > 0) {
-        p.projectName = typeof p.projectName === 'string' ? p.projectName : '';
-        p.activeSectionIdx = Math.max(0, Math.min(Number(p.activeSectionIdx) || 0, p.sections.length - 1));
-        p.activeSide = p.activeSide === 'private' ? 'private' : 'road';
-        p.flipped = !!p.flipped;
-        if (!Array.isArray(p.recentStructures) || !p.recentStructures.length) {
-          p.recentStructures = [...def.recentStructures];
-        } else if (p.recentStructures.length < 15) {
-          const merged = [...p.recentStructures];
-          for (const st of def.recentStructures) {
-            if (merged.length >= 15) break;
-            if (!merged.includes(st)) merged.push(st);
-          }
-          p.recentStructures = merged;
-        }
-        p.options = Object.assign({}, def.options, p.options || {});
-        if (!Array.isArray(p.layers) || p.layers.length < 4) p.layers = def.layers;
-        else p.layers.forEach(ly => { if (DEFAULT_LAYER_LABELS[ly.key]) ly.label = DEFAULT_LAYER_LABELS[ly.key]; });
-        p.sections.forEach(s => { if (!Array.isArray(s.road)) s.road = []; if (!Array.isArray(s.private)) s.private = []; });
-        return p;
-      }
+      const normalized = normalizeLoadedData(JSON.parse(raw), def);
+      if (normalized) return normalized;
     }
   } catch (e) {}
   return def;
@@ -506,9 +544,9 @@ function updateUndoButton() {
 }
 function saveStateToLocal() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
 function sanitizeFileBaseName(raw) { return String(raw || '').trim().replace(/[\\\/:*?"<>|]/g, '_'); }
-function getDefaultExportFileName(fmt = null) {
-  const f = fmt || state.options?.exportFormat || 'dxf', ext = f === 'sfc' ? '.sfc' : '.dxf', proj = sanitizeFileBaseName(state.projectName);
-  return proj ? `${proj}_道路境界断面図${ext}` : `道路境界断面図${ext}`;
+function getDefaultExportFileName() {
+  const proj = sanitizeFileBaseName(state.projectName);
+  return proj ? `${proj}_道路境界断面図.dxf` : '道路境界断面図.dxf';
 }
 function onProjectNameChange(val) {
   state.projectName = val;
@@ -516,34 +554,29 @@ function onProjectNameChange(val) {
   if (el) el.value = getDefaultExportFileName();
   saveStateToLocal();
 }
-function setExportFormat(fmt) {
-  state.options.exportFormat = fmt === 'sfc' ? 'sfc' : 'dxf';
-  if (state.options.exportFormat === 'sfc') state.options.encoding = 'sjis';
-  const el = document.getElementById('exportFileName');
-  if (el) { const cur = el.value.trim(); el.value = cur ? `${cur.replace(/\.(dxf|sfc)$/i, '')}.${state.options.exportFormat}` : getDefaultExportFileName(); }
-  applyOptionsToUI(); saveStateToLocal();
-}
 function applyOptionsToUI() {
   if (!state.options) return;
-  const fmt = state.options.exportFormat || 'dxf', isSfc = fmt === 'sfc';
+  state.options = normalizeOptions(state.options);
   document.getElementById('projectNameInput').value = state.projectName || '';
-  document.getElementById('exportFileName').value = getDefaultExportFileName(fmt);
+  document.getElementById('exportFileName').value = getDefaultExportFileName();
   document.getElementById('dxfTextHeight').value = state.options.textHeight;
   document.getElementById('optMinVertDim').value = state.options.minVertDim;
   document.getElementById('optBoundaryLine').checked = state.options.boundaryLine;
   document.getElementById('optSideLabels').checked = state.options.sideLabels !== false;
   const encSel = document.getElementById('exportEncoding');
-  encSel.disabled = isSfc; encSel.value = isSfc ? 'sjis' : (state.options.encoding || 'sjis');
-  document.getElementById('fmtBtnDxf').classList.toggle('active', !isSfc);
-  document.getElementById('fmtBtnSfc').classList.toggle('active', isSfc);
-  document.getElementById('btnDownloadCad').textContent = isSfc ? 'SFC保存' : 'DXF保存';
+  encSel.disabled = false;
+  encSel.value = state.options.encoding === 'utf8' ? 'utf8' : 'sjis';
 }
 function syncOptionsFromUI() {
-  state.options.textHeight = parseFloat(document.getElementById('dxfTextHeight').value) || 0.12;
-  state.options.minVertDim = parseFloat(document.getElementById('optMinVertDim').value) ?? 0.05;
-  state.options.boundaryLine = document.getElementById('optBoundaryLine').checked;
-  state.options.sideLabels = document.getElementById('optSideLabels').checked;
-  state.options.encoding = state.options.exportFormat === 'sfc' ? 'sjis' : document.getElementById('exportEncoding').value;
+  state.options = normalizeOptions({
+    textHeight: document.getElementById('dxfTextHeight').value,
+    minVertDim: document.getElementById('optMinVertDim').value,
+    boundaryLine: document.getElementById('optBoundaryLine').checked,
+    sideLabels: document.getElementById('optSideLabels').checked,
+    encoding: document.getElementById('exportEncoding').value
+  });
+  document.getElementById('dxfTextHeight').value = state.options.textHeight;
+  document.getElementById('optMinVertDim').value = state.options.minVertDim;
   saveStateToLocal();
 }
 
@@ -624,7 +657,7 @@ function getDraftSegmentIfValid() {
 
 function computeSectionGeometry(section, flipped, includeDraft = false, effectiveTextH = null) {
   const txtH = effectiveTextH || state.options?.textHeight || 0.12;
-  const minVertDim = state.options?.minVertDim ?? 0.05;
+  const minVertDim = Number.isFinite(state.options?.minVertDim) ? Math.max(0, state.options.minVertDim) : 0.05;
   const surfaceLines = [], subSurfaceLines = [], draftLines = [], highlightLines = [], dimH = [], dimV = [], labels = [], structDividers = [];
   const sides = flipped ? [{ key: 'private', dirX: -1 }, { key: 'road', dirX: 1 }] : [{ key: 'road', dirX: -1 }, { key: 'private', dirX: 1 }];
   let minX = 0, maxX = 0, minY = 0, maxY = 0;
@@ -1336,7 +1369,7 @@ function renderAll() { saveStateToLocal(); updateUndoButton(); renderSectionBar(
 function resetNewProject() {
   if (!confirm('現在の全断面データと現場名を消去して、新規の空現場を開始しますか？')) return;
   pushUndoSnapshot();
-  state = { projectName: '', activeSectionIdx: 0, activeSide: 'road', flipped: false, recentStructures: state.recentStructures, options: state.options, sections: [{ name: '断面1', road: [], private: [] }], layers: state.layers };
+  state = { projectName: '', activeSectionIdx: 0, activeSide: 'road', flipped: false, recentStructures: state.recentStructures, options: normalizeOptions(state.options), sections: [{ name: '断面1', road: [], private: [] }], layers: state.layers };
   applyOptionsToUI(); cancelEdit(); resetViewAuto(); renderAll();
 }
 function getNextSectionName() {
@@ -1587,9 +1620,13 @@ function removeDualSeg(pIdx, dIdx) {
 
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 function exportJSON() {
-  const a = document.createElement('a'), proj = sanitizeFileBaseName(state.projectName), dt = new Date().toISOString().slice(0, 10);
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-  a.download = proj ? `${proj}_road_boundary_${dt}.json` : `road_boundary_${dt}.json`; a.click();
+  const proj = sanitizeFileBaseName(state.projectName), dt = new Date().toISOString().slice(0, 10);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = proj ? `${proj}_road_boundary_${dt}.json` : `road_boundary_${dt}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 function importJSON(e) {
   const file = e.target.files[0]; if (!file) return;
@@ -1597,14 +1634,16 @@ function importJSON(e) {
   r.onload = ev => {
     try {
       const p = JSON.parse(ev.target.result);
-      if (p && Array.isArray(p.sections)) {
-        if (!confirm('現在のデータを上書きしてJSONファイルを読み込みますか？')) return;
-        pushUndoSnapshot(); state = p;
-        if (typeof state.projectName !== 'string') state.projectName = '';
-        if (!state.options.exportFormat) state.options.exportFormat = 'dxf';
-        if (Array.isArray(state.layers)) state.layers.forEach(ly => { if (DEFAULT_LAYER_LABELS[ly.key]) ly.label = DEFAULT_LAYER_LABELS[ly.key]; });
-        state.activeSectionIdx = 0; applyOptionsToUI(); resetViewAuto(); renderAll();
-      }
+      const normalized = normalizeLoadedData(p, createDefaultState());
+      if (!normalized) { alert('有効な断面データが見つかりませんでした'); return; }
+      if (!confirm('現在のデータを上書きしてJSONファイルを読み込みますか？')) return;
+      pushUndoSnapshot();
+      state = normalized;
+      state.activeSectionIdx = 0;
+      applyOptionsToUI();
+      viewTransform.mode = formState.dockOpen ? 'auto' : 'fit';
+      viewTransform.initialized = false;
+      cancelEdit();
     } catch (err) { alert('JSONファイルの読み込みに失敗しました'); }
   };
   r.readAsText(file); e.target.value = '';
@@ -1621,15 +1660,27 @@ function renderLayerSettings() {
 }
 function openExportModal() {
   applyOptionsToUI();
-  document.getElementById('exportModalTitle').textContent = `外部出力・共有（全${state.sections.length}断面）`;
+  document.getElementById('exportModalTitle').textContent = `DXF出力・共有（全${state.sections.length}断面）`;
   renderLayerSettings();
   document.getElementById('exportModal').classList.add('open');
 }
 
 function buildDXFContent() {
   const txtH = state.options.textHeight || 0.12, outBnd = state.options.boundaryLine, outSL = state.options.sideLabels !== false, arrSz = txtH * 0.70;
-  const lMap = {};
-  state.layers.forEach((l, i) => { lMap[l.key] = { ...l, safeName: sanitizeLayerName(l.name, `LAYER_${i + 1}`), fixedAci: FIXED_CAD_COLORS[l.key]?.aci || 7 }; });
+  const lMap = {}, usedLayerNames = new Set(['0']);
+  state.layers.forEach((l, i) => {
+    let safeName = sanitizeLayerName(l.name, `LAYER_${i + 1}`);
+    if (l.enabled) {
+      const base = safeName;
+      let suffix = 2;
+      while (usedLayerNames.has(safeName.toUpperCase())) {
+        safeName = `${base}_${suffix++}`;
+      }
+      usedLayerNames.add(safeName.toUpperCase());
+    }
+    lMap[l.key] = { ...l, safeName, fixedAci: FIXED_CAD_COLORS[l.key]?.aci || 7 };
+  });
+  const enabledLayers = Object.values(lMap).filter(ly => ly.enabled);
   const lines = [], add = (c, v) => { lines.push(String(c), String(v)); };
 
   add(0,'SECTION'); add(2,'HEADER'); add(9,'$ACADVER'); add(1,'AC1009'); add(9,'$INSUNITS'); add(70,6);
@@ -1643,9 +1694,9 @@ function buildDXFContent() {
   add(0,'LTYPE'); add(2,'DASHED'); add(70,0); add(3,'__ __ __ __'); add(72,65); add(73,2); add(40,'0.1600'); add(49,'0.1000'); add(49,'-0.0600');
   add(0,'ENDTAB');
 
-  add(0,'TABLE'); add(2,'LAYER'); add(70,state.layers.length + 1);
+  add(0,'TABLE'); add(2,'LAYER'); add(70,enabledLayers.length + 1);
   add(0,'LAYER'); add(2,'0'); add(70,0); add(62,7); add(6,'CONTINUOUS');
-  for (const ly of Object.values(lMap)) { if (ly.enabled) { add(0,'LAYER'); add(2,ly.safeName); add(70,0); add(62,ly.fixedAci); add(6,'CONTINUOUS'); } }
+  for (const ly of enabledLayers) { add(0,'LAYER'); add(2,ly.safeName); add(70,0); add(62,ly.fixedAci); add(6,'CONTINUOUS'); }
   add(0,'ENDTAB');
 
   add(0,'TABLE'); add(2,'DIMSTYLE'); add(70,1);
@@ -1735,103 +1786,29 @@ function buildDXFContent() {
   return lines.join('\r\n') + '\r\n';
 }
 
-function escapeSfcStr(str) { return String(str || '').replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
-function escapeStepHdr(str) { return String(str || '').replace(/[\r\n]+/g, ' ').replace(/'/g, "''"); }
-
-function buildSFCContent(fileName) {
-  const txtH = state.options.textHeight || 0.12, outBnd = state.options.boundaryLine, outSL = state.options.sideLabels !== false, arrSz = txtH * 0.70, MM = 1000.0;
-  let nextId = 10; const feats = [];
-  const pushF = expr => { const id = nextId; nextId += 10; feats.push(`/*SXF\r\n#${id} = ${expr}\r\nSXF*/`); };
-
-  ['black','red','yellow','green','cyan','blue','magenta','darkgray'].forEach(c => pushF(`pre_defined_colour_feature(\\'${c}\\')`));
-  pushF(`pre_defined_font_feature(\\'continuous\\')`);
-  pushF(`user_defined_font_feature(\\'DASHED\\','2','(3.000000,1.500000)')`);
-  pushF(`user_defined_font_feature(\\'DASHDOT\\','4','(5.000000,1.000000,1.000000,1.000000)')`);
-  ['0.130000','0.180000','0.250000'].forEach(w => pushF(`width_feature('${w}')`));
-  ['ＭＳ ゴシック','ＭＳ 明朝'].forEach(f => pushF(`text_font_feature(\\'${f}\\')`));
-
-  const lMap = {}, enLayers = [];
-  state.layers.forEach((l, i) => {
-    const safeName = sanitizeLayerName(l.name, `LAYER_${i + 1}`), colCode = FIXED_CAD_COLORS[l.key]?.sxf || 1;
-    let lyCode = 0; if (l.enabled) { enLayers.push(safeName); lyCode = enLayers.length; }
-    lMap[l.key] = { ...l, safeName, lyCode, colCode };
-  });
-  if (enLayers.length === 0) enLayers.push('0');
-
-  const ltCode = { CONTINUOUS: 1, DASHED: 2, CENTER: 3 };
-  const addLn = (ly, x1, y1, x2, y2, lt = 'CONTINUOUS', col = null, thin = false) => {
-    if (!ly || !ly.enabled || ly.lyCode <= 0 || Math.hypot(x2 - x1, y2 - y1) < 1e-6) return;
-    pushF(`line_feature('${ly.lyCode}','${col || ly.colCode}','${ltCode[lt] || 1}','${thin ? 1 : 3}','${(x1*MM).toFixed(6)}','${(y1*MM).toFixed(6)}','${(x2*MM).toFixed(6)}','${(y2*MM).toFixed(6)}')`);
-  };
-  const addTxt = (ly, x, y, hM, txt, bPnt = 2, rot = 0, col = null) => {
-    const t = String(txt || '').trim();
-    if (!ly || !ly.enabled || ly.lyCode <= 0 || !t) return;
-    pushF(`text_string_feature('${ly.lyCode}','${col || ly.colCode}','1',\\'${escapeSfcStr(t)}\\','${(x*MM).toFixed(6)}','${(y*MM).toFixed(6)}','${(hM*MM).toFixed(6)}','${(estimateTextWidth(t,hM)*MM).toFixed(6)}','0.000000','${rot.toFixed(14)}','0.00000000000000','${bPnt}','1')`);
-  };
-  const addHDim = (ly, x1, y1, x2, y2, dY, val, isSub) => {
-    if (!ly || !ly.enabled) return;
-    const lbl = fmtDimVal(val, isSub), mX = (x1 + x2) / 2, eO = txtH * 0.35, t = arrSz * 0.45, c = FIXED_CAD_COLORS.dimH.sxf;
-    addLn(ly, x1, y1 + 0.03, x1, dY + eO, 'CONTINUOUS', c, true); addLn(ly, x2, y2 + 0.03, x2, dY + eO, 'CONTINUOUS', c, true); addLn(ly, x1, dY, x2, dY, 'CONTINUOUS', c, true);
-    addLn(ly, x1 - t, dY - t, x1 + t, dY + t, 'CONTINUOUS', c, false); addLn(ly, x2 - t, dY - t, x2 + t, dY + t, 'CONTINUOUS', c, false);
-    addTxt(ly, mX, dY + txtH * 0.22, txtH, lbl, 2, 0, c);
-  };
-  const addVDim = (ly, x, y1, y2, dX, val, isSub) => {
-    if (!ly || !ly.enabled) return;
-    const lbl = fmtDimVal(val, isSub), mY = (y1 + y2) / 2, sgn = dX >= x ? 1 : -1, eO = txtH * 0.35, t = arrSz * 0.45, c = FIXED_CAD_COLORS.dimV.sxf;
-    addLn(ly, x + sgn * 0.03, y1, dX + sgn * eO, y1, 'CONTINUOUS', c, true); addLn(ly, x + sgn * 0.03, y2, dX + sgn * eO, y2, 'CONTINUOUS', c, true); addLn(ly, dX, y1, dX, y2, 'CONTINUOUS', c, true);
-    addLn(ly, dX - t, y1 - t, dX + t, y1 + t, 'CONTINUOUS', c, false); addLn(ly, dX - t, y2 - t, dX + t, y2 + t, 'CONTINUOUS', c, false);
-    addTxt(ly, dX - txtH * 0.65, mY, txtH, lbl, 5, 90, c);
-  };
-
-  let curTopY = 0, gTopY = 0, gBotY = 0, gMinX = 0, gMaxX = 0;
-  state.sections.forEach((sec, idx) => {
-    const geo = computeSectionGeometry(sec, state.flipped, false, txtH);
-    const offY = idx === 0 ? 0 : curTopY - geo.bounds.maxY;
-    if (idx === 0) { gTopY = geo.bounds.maxY + offY; gMinX = geo.bounds.minX; gMaxX = geo.bounds.maxX; }
-    else { gMinX = Math.min(gMinX, geo.bounds.minX); gMaxX = Math.max(gMaxX, geo.bounds.maxX); }
-    gBotY = geo.bounds.minY + offY;
-    addTxt(lMap.text, geo.bounds.minX + 0.25, geo.bounds.maxY + offY - 0.12, txtH * 1.25, sec.name, 1, 0, FIXED_CAD_COLORS.text.sxf);
-    geo.surfaceLines.forEach(l => addLn(lMap.surface, l.x1, l.y1 + offY, l.x2, l.y2 + offY, 'CONTINUOUS', FIXED_CAD_COLORS.surface.sxf, false));
-    geo.subSurfaceLines.forEach(l => addLn(lMap.surface, l.x1, l.y1 + offY, l.x2, l.y2 + offY, 'DASHED', FIXED_CAD_COLORS.surface.sxf, false));
-    geo.dimH.forEach(d => addHDim(lMap.dimH, d.x1, d.y1 + offY, d.x2, d.y2 + offY, d.dimY + offY, d.val, d.isSub));
-    geo.dimV.forEach(d => addVDim(lMap.dimV, d.x1, d.y1 + offY, d.y2 + offY, d.x1 + d.offsetX, d.val, d.isSub));
-    geo.structDividers.forEach(dv => addLn(lMap.text, dv.x, dv.yTop + offY, dv.x, dv.yBot + offY, 'DASHED', FIXED_CAD_COLORS.text.sxf, true));
-    geo.labels.forEach(lb => addTxt(lMap.text, lb.x, lb.y + offY, txtH, lb.text, 2, 0, FIXED_CAD_COLORS.text.sxf));
-    curTopY = geo.bounds.minY + offY - 1.15;
-  });
-
-  if (outBnd && state.sections.length > 0) addLn(lMap.surface, 0, gBotY, 0, gTopY, 'CENTER', FIXED_CAD_COLORS.boundary.sxf, true);
-  if (outSL && state.sections.length > 0) {
-    const hY = gTopY + txtH * 0.8;
-    addTxt(lMap.text, 0, hY, txtH * 1.15, '官民境界', 2, 0, FIXED_CAD_COLORS.boundary.sxf);
-    if (gMinX < -0.3) addTxt(lMap.text, gMinX * 0.55, hY, txtH * 1.1, state.flipped ? '申請地側' : '道路側', 2, 0, FIXED_CAD_COLORS.text.sxf);
-    if (gMaxX > 0.3) addTxt(lMap.text, gMaxX * 0.55, hY, txtH * 1.1, state.flipped ? '道路側' : '申請地側', 2, 0, FIXED_CAD_COLORS.text.sxf);
-  }
-
-  pushF(`drawing_sheet_feature(\\'${escapeSfcStr((state.projectName || '').trim() || '道路境界断面図')}\\','3','1','420','297')`);
-  enLayers.forEach(n => pushF(`layer_feature(\\'${escapeSfcStr(n)}\\','1')`));
-
-  return [
-    'ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),", "        '2;1');",
-    `FILE_NAME('${escapeStepHdr(fileName)}',`, `        '${new Date().toISOString().slice(0, 19)}',`,
-    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.48',", "        '');",
-    "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));", 'ENDSEC;', 'DATA;', ...feats, 'ENDSEC;', 'END-ISO-10303-21;'
-  ].join('\r\n') + '\r\n';
-}
-
 function getCadPayload() {
-  const fmt = state.options.exportFormat || 'dxf', isSfc = fmt === 'sfc', enc = isSfc ? 'sjis' : (state.options.encoding || 'sjis'), ext = isSfc ? '.sfc' : '.dxf';
+  const enc = state.options.encoding === 'utf8' ? 'utf8' : 'sjis';
   const el = document.getElementById('exportFileName');
-  let fname = (el && el.value.trim()) ? el.value.trim() : getDefaultExportFileName(fmt);
-  if (!fname.toLowerCase().endsWith(ext)) fname = fname.replace(/\.(dxf|sfc)$/i, '') + ext;
-  const bytes = encodeStringBytes(isSfc ? buildSFCContent(fname) : buildDXFContent(), enc);
-  return { fname, bytes, fmt, mime: isSfc ? 'application/octet-stream' : 'application/dxf' };
+  const rawName = (el && el.value.trim()) ? el.value.trim() : getDefaultExportFileName();
+  const stripped = rawName.replace(/(\.(dxf|sfc))+$/i, '');
+  const base = sanitizeFileBaseName(stripped).replace(/^\.+|\.+$/g, '');
+  const fname = base ? `${base}.dxf` : getDefaultExportFileName();
+  if (el) el.value = fname;
+  const bytes = encodeStringBytes(buildDXFContent(), enc);
+  return { fname, bytes, mime: 'application/dxf' };
 }
-function triggerBlobDownload(bytes, fname, mime) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: mime })); a.download = fname; a.click(); }
+function triggerBlobDownload(bytes, fname, mime) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fname;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
 function downloadCadFile() { const { fname, bytes, mime } = getCadPayload(); triggerBlobDownload(bytes, fname, mime); }
 
 async function shareCadFile() {
-  const { fname, bytes, mime, fmt } = getCadPayload();
+  const { fname, bytes, mime } = getCadPayload();
   const proj = (state.projectName || '').trim(), title = proj ? `【道路境界断面図】${proj}` : `道路境界断面図（${state.sections.length}断面）`;
   let shareObj = null;
   if (typeof File !== 'undefined' && navigator.canShare) {
@@ -1844,7 +1821,8 @@ async function shareCadFile() {
   }
   if (shareObj && navigator.share) {
     const lines = []; if (proj) lines.push(`現場名: ${proj}`);
-    lines.push(`形式: ${fmt === 'sfc' ? 'SXF (.sfc / mm単位 / Shift-JIS)' : `DXF (.dxf / m単位 / ${(state.options.encoding || 'sjis').toUpperCase()})`}｜断面数: ${state.sections.length}断面`);
+    const encLabel = state.options.encoding === 'utf8' ? 'UTF-8' : 'Shift-JIS';
+    lines.push(`形式: DXF (.dxf / m単位 / ${encLabel})｜断面数: ${state.sections.length}断面`);
     state.sections.forEach(sec => {
       const rS = (sec.road || []).reduce((s, a) => s + (Number(a.dx) || 0), 0), pS = (sec.private || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
       lines.push(`・${sec.name}: 道路側 ${fmtDimVal(rS)}m / 申請地側 ${fmtDimVal(pS)}m`);
