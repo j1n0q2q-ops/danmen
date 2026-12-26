@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.44</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.45</title>
 <style>
   :root {
     --bg: #ffffff; --panel: #f1f5f9; --border: #475569;
@@ -181,7 +181,7 @@
   .chips-popup-actions { display: flex; gap: 4px; align-items: center; }
   .chips-popup-head button { padding: 2px 6px; font-size: 10px; }
   .chips-popup-head button.btn-direct-input { background: #0369a1; border-color: #0369a1; color: #fff; padding: 2px 7px; }
-  .chips-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+  .chips-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
   .chip {
     padding: 5px 3px; border-radius: 4px; font-size: 10.5px; font-weight: 700; text-align: center;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f8fafc; border: 1.5px solid #64748b;
@@ -217,7 +217,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.44</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.45</span></div>
     <div class="header-actions">
       <button id="undoBtn" onclick="undoAction()" disabled title="直前の操作を取り消す">↩戻す</button>
       <button onclick="resetNewProject()">新規</button>
@@ -393,8 +393,8 @@ function encodeStringBytes(str, encoding) {
   return new Uint8Array(out);
 }
 
-const STORAGE_KEY = 'road_boundary_section_state_v144';
-const DEFAULT_STRUCTURES = ['AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B', 'CB', '擁壁', '間知BL', '法面', '土', '張コン'];
+const STORAGE_KEY = 'road_boundary_section_state_v145';
+const DEFAULT_STRUCTURES = ['AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B', 'CB', '擁壁', '間知BL', '法面', '土', '張コン', 'コンクリート', 'AS舗装', '地先境界B'];
 const FIXED_CAD_COLORS = {
   surface: { aci: 7, sxf: 1 }, dimH: { aci: 4, sxf: 5 }, dimV: { aci: 4, sxf: 5 },
   text: { aci: 8, sxf: 8 }, boundary: { aci: 1, sxf: 2 }
@@ -444,6 +444,7 @@ let state = (function loadSavedState() {
   const def = createDefaultState();
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v144')
       || localStorage.getItem('road_boundary_section_state_v143')
       || localStorage.getItem('road_boundary_section_state_v142')
       || localStorage.getItem('road_boundary_section_state_v132')
@@ -456,7 +457,16 @@ let state = (function loadSavedState() {
         p.activeSectionIdx = Math.max(0, Math.min(Number(p.activeSectionIdx) || 0, p.sections.length - 1));
         p.activeSide = p.activeSide === 'private' ? 'private' : 'road';
         p.flipped = !!p.flipped;
-        p.recentStructures = Array.isArray(p.recentStructures) && p.recentStructures.length ? p.recentStructures : def.recentStructures;
+        if (!Array.isArray(p.recentStructures) || !p.recentStructures.length) {
+          p.recentStructures = [...def.recentStructures];
+        } else if (p.recentStructures.length < 15) {
+          const merged = [...p.recentStructures];
+          for (const st of def.recentStructures) {
+            if (merged.length >= 15) break;
+            if (!merged.includes(st)) merged.push(st);
+          }
+          p.recentStructures = merged;
+        }
         p.options = Object.assign({}, def.options, p.options || {});
         if (!Array.isArray(p.layers) || p.layers.length < 4) p.layers = def.layers;
         else p.layers.forEach(ly => { if (DEFAULT_LAYER_LABELS[ly.key]) ly.label = DEFAULT_LAYER_LABELS[ly.key]; });
@@ -1159,7 +1169,7 @@ function renderItemList() {
 
 function renderChips() {
   const cur = document.getElementById('inputType').value.trim();
-  const list = state.recentStructures.slice(0, 12);
+  const list = state.recentStructures.slice(0, 15);
   document.getElementById('structChips').innerHTML = list.map((st, idx) => `<button type="button" class="chip ${cur === st ? 'selected' : ''}" onclick="selectChipByIdx(${idx})">${escapeHtml(st)}</button>`).join('');
 }
 
@@ -1673,7 +1683,7 @@ function buildSFCContent(fileName) {
   return [
     'ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),", "        '2;1');",
     `FILE_NAME('${escapeStepHdr(fileName)}',`, `        '${new Date().toISOString().slice(0, 19)}',`,
-    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.44',", "        '');",
+    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.45',", "        '');",
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));", 'ENDSEC;', 'DATA;', ...feats, 'ENDSEC;', 'END-ISO-10303-21;'
   ].join('\r\n') + '\r\n';
 }
