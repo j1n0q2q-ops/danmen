@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.43</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.44</title>
 <style>
   :root {
     --bg: #ffffff; --panel: #f1f5f9; --border: #475569;
@@ -143,19 +143,32 @@
   .calc-mode-btn { padding: 1px 5px; font-size: 9.5px; border: none; background: transparent; color: #475569; border-radius: 3px; }
   .calc-mode-btn.active { background: var(--accent-dark); color: #fff; }
   .input-row { display: flex; gap: 3px; align-items: center; margin-bottom: 3px; }
-  .type-box { width: 94px; flex-shrink: 0; }
-  .type-box input { padding: 3px 5px; font-size: 11.5px; font-weight: 700; background: #fff; color: var(--text); border: 1.5px solid #475569; }
+  .type-box { flex: 1 1 0%; min-width: 0; }
+  .type-box input {
+    padding: 3px 5px; font-size: 11.5px; font-weight: 700; background: #fff; color: var(--text);
+    border: 1.5px solid #475569; caret-color: transparent; cursor: pointer;
+  }
+  .type-box input.chips-active, .type-box input.direct-editing {
+    border-color: #0284c7; background: #f0f9ff; box-shadow: inset 0 0 0 1px #0284c7;
+  }
+  .type-box input.direct-editing { caret-color: auto; cursor: text; }
   .disp-box {
-    flex: 1; background: #fff; border: 1.5px solid #475569; border-radius: 4px;
-    padding: 3px 5px; font-family: monospace; font-size: 12.5px; font-weight: 800; cursor: pointer;
+    flex: 0 0 auto; background: #fff; border: 1.5px solid #475569; border-radius: 4px;
+    padding: 3px 4px; gap: 2px; font-family: monospace; font-size: 11.5px; font-weight: 800; cursor: pointer;
     display: flex; justify-content: space-between; align-items: center; min-width: 0;
   }
+  .disp-box.dim-short { flex: 0 0 78px; }
+  .disp-box.dim-dy { flex: 0 0 90px; }
   .disp-box.active { border-color: #0284c7; background: #f0f9ff; box-shadow: inset 0 0 0 1.5px #0284c7; }
-  .disp-box.overwrite .disp-val { background: #bae6fd; padding: 0 3px; border-radius: 3px; }
-  .disp-label { font-size: 9.5px; font-weight: 700; color: #475569; font-family: sans-serif; white-space: nowrap; }
+  .disp-box.overwrite .disp-val { background: #bae6fd; padding: 0 2px; border-radius: 3px; }
+  .disp-label { font-size: 9px; font-weight: 700; color: #475569; font-family: sans-serif; white-space: nowrap; flex-shrink: 0; }
+  .disp-val { white-space: nowrap; letter-spacing: -0.2px; }
   .hyp-preview-line {
     font-size: 9.5px; font-weight: 700; background: #fff; border: 1px solid #94a3b8;
     border-radius: 4px; padding: 1px 5px; font-family: monospace; margin-bottom: 3px;
+  }
+  .hyp-cycle-btn {
+    padding: 3px 4px; font-size: 9px; background: #e0f2fe; border-color: #0284c7; color: #0369a1; flex-shrink: 0;
   }
 
   .chips-popup {
@@ -164,8 +177,10 @@
     padding: 4px 5px; box-shadow: 0 -4px 12px rgba(15,23,42,0.2);
   }
   .chips-popup.open { display: block; }
-  .chips-popup-head { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 800; color: #0369a1; margin-bottom: 3px; }
-  .chips-popup-head button { padding: 1px 6px; font-size: 10px; }
+  .chips-popup-head { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 800; color: #0369a1; margin-bottom: 3px; gap: 4px; }
+  .chips-popup-actions { display: flex; gap: 4px; align-items: center; }
+  .chips-popup-head button { padding: 2px 6px; font-size: 10px; }
+  .chips-popup-head button.btn-direct-input { background: #0369a1; border-color: #0369a1; color: #fff; padding: 2px 7px; }
   .chips-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
   .chip {
     padding: 5px 3px; border-radius: 4px; font-size: 10.5px; font-weight: 700; text-align: center;
@@ -202,7 +217,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.43</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.44</span></div>
     <div class="header-actions">
       <button id="undoBtn" onclick="undoAction()" disabled title="直前の操作を取り消す">↩戻す</button>
       <button onclick="resetNewProject()">新規</button>
@@ -247,7 +262,10 @@
       <div class="chips-popup" id="structChipsWrap">
         <div class="chips-popup-head">
           <span>構造物名を選択</span>
-          <button type="button" onclick="closeStructChips()">✕ 閉じる</button>
+          <div class="chips-popup-actions">
+            <button type="button" class="btn-direct-input" onclick="startDirectTypeInput()">直接入力</button>
+            <button type="button" onclick="closeStructChips()">✕ 閉じる</button>
+          </div>
         </div>
         <div class="chips-grid" id="structChips"></div>
       </div>
@@ -264,25 +282,25 @@
       </div>
 
       <div class="input-row" id="normalInputRow">
-        <div class="type-box"><input type="text" id="inputType" value="" placeholder="構造物名" onfocus="openStructChips()" onclick="openStructChips()" oninput="onTypeInputChange()"></div>
-        <div class="disp-box active" id="boxDx" onclick="setFocusField('dx')">
-          <span class="disp-label">水平(m)</span><span class="disp-val" id="valDx">---</span>
+        <div class="type-box"><input type="text" id="inputType" value="" placeholder="構造物名" readonly inputmode="none" enterkeyhint="done" onclick="onTypeFieldTap(this)" onblur="onTypeInputBlur(this)" onkeydown="onTypeInputKeydown(event, this)" oninput="onTypeInputChange()"></div>
+        <div class="disp-box dim-short active" id="boxDx" onclick="setFocusField('dx')">
+          <span class="disp-label">水平</span><span class="disp-val" id="valDx">---</span>
         </div>
-        <div class="disp-box" id="boxDy" onclick="setFocusField('dy')">
+        <div class="disp-box dim-dy" id="boxDy" onclick="setFocusField('dy')">
           <span class="disp-label">高低差</span><span class="disp-val" id="valDy">L</span>
         </div>
       </div>
 
       <div id="hypInputSection" style="display:none;">
         <div class="input-row">
-          <div class="type-box" style="width:86px;"><input type="text" id="inputTypeHyp" value="" placeholder="構造物名" onfocus="openStructChips()" onclick="openStructChips()" oninput="syncHypType(this.value)"></div>
-          <div class="disp-box active" id="boxHypL" onclick="setFocusField('hypL')">
+          <div class="type-box"><input type="text" id="inputTypeHyp" value="" placeholder="構造物名" readonly inputmode="none" enterkeyhint="done" onclick="onTypeFieldTap(this)" onblur="onTypeInputBlur(this)" onkeydown="onTypeInputKeydown(event, this)" oninput="syncHypType(this.value)"></div>
+          <div class="disp-box dim-short active" id="boxHypL" onclick="setFocusField('hypL')">
             <span class="disp-label">斜辺L</span><span class="disp-val" id="valHypL">---</span>
           </div>
-          <div class="disp-box" id="boxHypSub" onclick="setFocusField('hypSub')">
+          <div class="disp-box dim-dy" id="boxHypSub" onclick="setFocusField('hypSub')">
             <span class="disp-label" id="lblHypSub">高低差</span><span class="disp-val" id="valHypSub">---</span>
           </div>
-          <button style="padding:3px 5px; font-size:9.5px; background:#e0f2fe; border-color:#0284c7; color:#0369a1;" onclick="cycleHypSubType()">高⇔水⇔分</button>
+          <button class="hyp-cycle-btn" onclick="cycleHypSubType()">高⇔水⇔分</button>
         </div>
         <div class="hyp-preview-line" id="hypCalcPreview"><span>斜辺長と高低差(または水平・法勾配)を入力してください</span></div>
       </div>
@@ -375,7 +393,7 @@ function encodeStringBytes(str, encoding) {
   return new Uint8Array(out);
 }
 
-const STORAGE_KEY = 'road_boundary_section_state_v143';
+const STORAGE_KEY = 'road_boundary_section_state_v144';
 const DEFAULT_STRUCTURES = ['AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B', 'CB', '擁壁', '間知BL', '法面', '土', '張コン'];
 const FIXED_CAD_COLORS = {
   surface: { aci: 7, sxf: 1 }, dimH: { aci: 4, sxf: 5 }, dimV: { aci: 4, sxf: 5 },
@@ -426,6 +444,7 @@ let state = (function loadSavedState() {
   const def = createDefaultState();
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v143')
       || localStorage.getItem('road_boundary_section_state_v142')
       || localStorage.getItem('road_boundary_section_state_v132')
       || localStorage.getItem('road_boundary_section_state_v131')
@@ -531,7 +550,6 @@ let formState = {
   dxStr: '', dyStr: 'L', hypLStr: '', hypSubType: 'dy', hypSubStr: '',
   editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null
 };
-// mode: 'auto' (入力箇所へ自動ズーム) | 'fit' (断面全体/全断面) | 'manual' (手動パン・ズーム維持)
 let viewTransform = { scale: 1, tx: 0, ty: 0, initialized: false, mode: 'fit' };
 
 function round2(val) { return Math.round(Math.abs(val) * 100 + 1e-9) / 100; }
@@ -972,27 +990,102 @@ function zoomPreview(factor) {
 })();
 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
-function openStructChips() { formState.chipsOpen = true; renderChips(); document.getElementById('structChipsWrap').classList.add('open'); }
-function closeStructChips() { formState.chipsOpen = false; document.getElementById('structChipsWrap').classList.remove('open'); }
+
+function getActiveTypeInput() {
+  return document.getElementById(formState.calcMode === 'hyp' ? 'inputTypeHyp' : 'inputType');
+}
+function lockTypeInput(el) {
+  if (!el) return;
+  el.readOnly = true;
+  el.inputMode = 'none';
+  el.setAttribute('inputmode', 'none');
+  el.classList.remove('direct-editing');
+}
+function lockAllTypeInputs() {
+  lockTypeInput(document.getElementById('inputType'));
+  lockTypeInput(document.getElementById('inputTypeHyp'));
+}
+function endDirectTypeInput() {
+  const act = document.activeElement;
+  if (act && (act.id === 'inputType' || act.id === 'inputTypeHyp')) act.blur();
+  lockAllTypeInputs();
+}
+function syncTypeInputHighlight() {
+  const isChips = formState.dockOpen && formState.chipsOpen;
+  ['inputType', 'inputTypeHyp'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('chips-active', isChips);
+  });
+}
+function onTypeFieldTap(el) {
+  if (el && !el.readOnly) return;
+  openStructChips();
+}
+function onTypeInputBlur(el) {
+  if (!el.readOnly) {
+    lockTypeInput(el);
+    syncTypeInputHighlight();
+  }
+}
+function onTypeInputKeydown(e, el) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    el.blur();
+    if (formState.calcMode === 'hyp' && formState.hypLStr === '') formState.focus = 'hypL';
+    else if (formState.calcMode !== 'hyp' && formState.dxStr === '') formState.focus = 'dx';
+    formState.overwritePending = true;
+    syncInputDisplay();
+  }
+}
+function openStructChips() {
+  endDirectTypeInput();
+  formState.chipsOpen = true;
+  renderChips();
+  document.getElementById('structChipsWrap').classList.add('open');
+  syncTypeInputHighlight();
+}
+function closeStructChips() {
+  formState.chipsOpen = false;
+  document.getElementById('structChipsWrap').classList.remove('open');
+  syncTypeInputHighlight();
+}
+function startDirectTypeInput() {
+  closeStructChips();
+  const inp = getActiveTypeInput();
+  if (!inp) return;
+  inp.readOnly = false;
+  inp.inputMode = 'text';
+  inp.setAttribute('inputmode', 'text');
+  inp.classList.add('direct-editing');
+  inp.focus();
+  try {
+    const len = inp.value.length;
+    inp.setSelectionRange(len, len);
+  } catch (e) {}
+}
 
 function openInputDock() {
+  endDirectTypeInput();
   Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   viewTransform.mode = 'auto'; viewTransform.initialized = false;
   renderAll();
   setTimeout(() => { resetViewAuto(); const el = document.getElementById('itemList'); el.scrollTop = el.scrollHeight; }, 0);
 }
 function closeInputDock() {
+  endDirectTypeInput();
   Object.assign(formState, { dockOpen: false, chipsOpen: false, editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, overwritePending: false });
   viewTransform.mode = 'fit'; viewTransform.initialized = false;
   renderAll();
   setTimeout(resetViewFit, 0);
 }
 function setInputMode(mode) {
+  endDirectTypeInput();
   formState.calcMode = mode; formState.chipsOpen = false; formState.focus = mode === 'hyp' ? 'hypL' : 'dx';
   document.getElementById(mode === 'hyp' ? 'inputTypeHyp' : 'inputType').value = document.getElementById(mode === 'hyp' ? 'inputType' : 'inputTypeHyp').value;
   formState.overwritePending = true; syncInputDisplay(); renderPreview();
 }
 function cycleHypSubType() {
+  endDirectTypeInput();
   const ord = ['dy', 'dx', 'bu'];
   formState.chipsOpen = false; formState.hypSubType = ord[(ord.indexOf(formState.hypSubType) + 1) % 3];
   formState.hypSubStr = ''; formState.focus = 'hypSub'; formState.overwritePending = true;
@@ -1077,6 +1170,7 @@ function syncInputDisplay() {
   const dock = document.getElementById('inputDock');
   dock.style.display = formState.dockOpen ? 'block' : 'none';
   document.getElementById('structChipsWrap').classList.toggle('open', formState.dockOpen && formState.chipsOpen);
+  syncTypeInputHighlight();
 
   const isDual = formState.dualParentIdx !== null;
   dock.classList.toggle('dual-mode', isDual);
@@ -1094,7 +1188,7 @@ function syncInputDisplay() {
   document.getElementById('boxDy').classList.toggle('overwrite', formState.focus === 'dy' && formState.overwritePending && formState.dyStr !== '' && formState.dyStr !== 'L');
 
   document.getElementById('valHypL').textContent = formState.hypLStr || '---';
-  document.getElementById('lblHypSub').textContent = { dy: '高低差', dx: '水平(m)', bu: '法勾配(分)' }[formState.hypSubType] || '高低差';
+  document.getElementById('lblHypSub').textContent = { dy: '高低差', dx: '水平', bu: '勾配分' }[formState.hypSubType] || '高低差';
   document.getElementById('valHypSub').textContent = formState.hypSubStr || '---';
   document.getElementById('boxHypL').classList.toggle('active', formState.focus === 'hypL');
   document.getElementById('boxHypSub').classList.toggle('active', formState.focus === 'hypSub');
@@ -1124,6 +1218,7 @@ function syncInputDisplay() {
 }
 
 function handleClearOrCancel() {
+  endDirectTypeInput();
   formState.chipsOpen = false;
   if (formState.dualParentIdx !== null || formState.editingIdx !== null || formState.insertAfterIdx !== null) cancelEdit();
   else clearCurrentInput();
@@ -1153,13 +1248,13 @@ function deleteSection() {
 }
 function selectSide(side) { state.activeSide = side; cancelEdit(); resetViewAuto(); renderAll(); }
 function toggleFlip() { pushUndoSnapshot(); state.flipped = !state.flipped; resetViewAuto(); renderAll(); }
-function setFocusField(f) { formState.chipsOpen = false; formState.focus = f; formState.overwritePending = true; syncInputDisplay(); }
-function advanceFocus() { formState.chipsOpen = false; formState.focus = formState.calcMode === 'hyp' ? (formState.focus === 'hypL' ? 'hypSub' : 'hypL') : (formState.focus === 'dx' ? 'dy' : 'dx'); formState.overwritePending = true; syncInputDisplay(); }
+function setFocusField(f) { endDirectTypeInput(); formState.chipsOpen = false; formState.focus = f; formState.overwritePending = true; syncInputDisplay(); }
+function advanceFocus() { endDirectTypeInput(); formState.chipsOpen = false; formState.focus = formState.calcMode === 'hyp' ? (formState.focus === 'hypL' ? 'hypSub' : 'hypL') : (formState.focus === 'dx' ? 'dy' : 'dx'); formState.overwritePending = true; syncInputDisplay(); }
 function selectChipByIdx(idx) {
   const st = state.recentStructures[idx];
   if (!st) return;
+  endDirectTypeInput();
   document.getElementById('inputType').value = st; document.getElementById('inputTypeHyp').value = st;
-  if (document.activeElement && (document.activeElement.id === 'inputType' || document.activeElement.id === 'inputTypeHyp')) document.activeElement.blur();
   formState.chipsOpen = false;
   if (formState.calcMode === 'hyp' && formState.hypLStr === '') formState.focus = 'hypL';
   if (formState.calcMode !== 'hyp' && formState.dxStr === '') formState.focus = 'dx';
@@ -1168,6 +1263,7 @@ function selectChipByIdx(idx) {
 function onTypeInputChange() { document.getElementById('inputTypeHyp').value = document.getElementById('inputType').value; renderChips(); renderPreview(); }
 
 function pressKey(ch) {
+  endDirectTypeInput();
   formState.chipsOpen = false;
   const f = formState.focus;
   if (f === 'dx' || f === 'hypL') {
@@ -1198,6 +1294,7 @@ function pressKey(ch) {
 }
 
 function pressSpecial(sp) {
+  endDirectTypeInput();
   formState.chipsOpen = false;
   const isH = formState.calcMode === 'hyp', k = isH ? 'hypSubStr' : 'dyStr';
   if (sp === 'L') {
@@ -1213,6 +1310,7 @@ function pressSpecial(sp) {
 }
 
 function pressQuickDx(val) {
+  endDirectTypeInput();
   formState.chipsOpen = false;
   if (formState.calcMode === 'hyp') {
     if (formState.focus === 'hypL') { formState.hypLStr = val; formState.focus = 'hypSub'; formState.overwritePending = true; }
@@ -1222,6 +1320,7 @@ function pressQuickDx(val) {
 }
 
 function pressBackspace() {
+  endDirectTypeInput();
   formState.chipsOpen = false; formState.overwritePending = false;
   const f = formState.focus;
   if (f === 'dx') formState.dxStr = formState.dxStr.slice(0, -1);
@@ -1232,6 +1331,7 @@ function pressBackspace() {
 }
 
 function clearCurrentInput() {
+  endDirectTypeInput();
   Object.assign(formState, { chipsOpen: false, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   document.getElementById('inputType').value = ''; document.getElementById('inputTypeHyp').value = '';
   renderChips(); syncInputDisplay(); renderPreview();
@@ -1259,6 +1359,7 @@ function parseFormSegment() {
 }
 
 function commitSegment() {
+  endDirectTypeInput();
   formState.chipsOpen = false;
   const seg = parseFormSegment();
   if (!seg) return;
@@ -1284,6 +1385,7 @@ function commitSegment() {
 }
 
 function startDualFromSegment(pIdx) {
+  endDirectTypeInput();
   const seg = state.sections[state.activeSectionIdx][state.activeSide][pIdx];
   if (!seg) return;
   Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: pIdx, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
@@ -1291,12 +1393,14 @@ function startDualFromSegment(pIdx) {
   viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
 }
 function startEditSegment(idx) {
+  endDirectTypeInput();
   const seg = state.sections[state.activeSectionIdx][state.activeSide][idx];
   Object.assign(formState, { dockOpen: true, chipsOpen: false, calcMode: 'normal', dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: idx, insertAfterIdx: null, dxStr: String(seg.dx), dyStr: seg.dyType === 'L' ? 'L' : `${seg.dyType}${seg.dyVal}`, focus: 'dx', overwritePending: true });
   document.getElementById('inputType').value = seg.type; document.getElementById('inputTypeHyp').value = seg.type;
   viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
 }
 function startEditDualSegment(pIdx, dIdx) {
+  endDirectTypeInput();
   const dSeg = state.sections[state.activeSectionIdx][state.activeSide][pIdx]?.dualBranches?.[dIdx];
   if (!dSeg) return;
   Object.assign(formState, { dockOpen: true, chipsOpen: false, calcMode: 'normal', dualParentIdx: pIdx, dualEditingIdx: dIdx, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, dxStr: String(dSeg.dx), dyStr: dSeg.dyType === 'L' ? 'L' : `${dSeg.dyType}${dSeg.dyVal}`, focus: 'dx', overwritePending: true });
@@ -1304,14 +1408,17 @@ function startEditDualSegment(pIdx, dIdx) {
   viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
 }
 function setInsertAfter(idx) {
+  endDirectTypeInput();
   Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, insertAfterIdx: formState.insertAfterIdx === idx ? null : idx, editingIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
 }
 function setDualInsertAfter(pIdx, dIdx) {
+  endDirectTypeInput();
   Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: pIdx, dualInsertAfterIdx: (formState.dualParentIdx === pIdx && formState.dualInsertAfterIdx === dIdx) ? null : dIdx, dualEditingIdx: null, editingIdx: null, insertAfterIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
 }
 function cancelEdit() {
+  endDirectTypeInput();
   Object.assign(formState, { chipsOpen: false, editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   renderAll();
 }
@@ -1566,7 +1673,7 @@ function buildSFCContent(fileName) {
   return [
     'ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),", "        '2;1');",
     `FILE_NAME('${escapeStepHdr(fileName)}',`, `        '${new Date().toISOString().slice(0, 19)}',`,
-    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.43',", "        '');",
+    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.44',", "        '');",
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));", 'ENDSEC;', 'DATA;', ...feats, 'ENDSEC;', 'END-ISO-10303-21;'
   ].join('\r\n') + '\r\n';
 }
