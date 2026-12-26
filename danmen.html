@@ -5,217 +5,123 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>道路境界断面図 現場入力＆DXF出力 v1.50</title>
 <style>
-  :root {
-    --bg: #ffffff; --panel: #f1f5f9; --border: #475569;
-    --text: #0f172a; --muted: #475569; --accent: #0284c7; --accent-dark: #0369a1;
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-    font-size: 12px; overflow: hidden;
-  }
-  .app { display: flex; flex-direction: column; height: 100dvh; max-width: 960px; margin: 0 auto; background: #fff; overflow: hidden; }
-  header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 3px 6px; background: #f8fafc; border-bottom: 1.5px solid #334155; gap: 3px; flex-shrink: 0;
-  }
-  .brand { font-weight: 800; font-size: 12px; display: flex; align-items: center; gap: 3px; white-space: nowrap; }
-  .badge { font-size: 9px; background: #0369a1; color: #fff; padding: 1px 3px; border-radius: 3px; }
-  .header-actions { display: flex; gap: 3px; flex-wrap: nowrap; }
-  button {
-    background: #fff; color: var(--text); border: 1.5px solid var(--border);
-    border-radius: 4px; padding: 4px 5px; font-size: 10.5px; font-weight: 700;
-    cursor: pointer; touch-action: manipulation; white-space: nowrap;
-  }
-  .header-actions button { padding: 3px 4.5px; font-size: 10px; }
-  button:active { transform: scale(0.97); background: #e2e8f0; }
-  button:disabled { opacity: 0.35; pointer-events: none; }
-  button.primary { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
-  button.success { background: #047857; border-color: #047857; color: #fff; }
-  button.danger { background: #b91c1c; border-color: #b91c1c; color: #fff; }
-
-  .project-bar {
-    display: flex; align-items: center; gap: 4px; padding: 2px 6px;
-    background: #f1f5f9; border-bottom: 1px solid #94a3b8; flex-shrink: 0;
-  }
-  .project-bar label { font-size: 10px; font-weight: 700; white-space: nowrap; }
-  .project-bar input {
-    flex: 1; background: #fff; color: var(--text); border: 1.5px solid #64748b;
-    border-radius: 4px; padding: 2px 5px; font-size: 11px; font-weight: 600; min-width: 0;
-  }
-
-  .storage-warn {
-    display: none; align-items: center; justify-content: space-between; gap: 6px;
-    padding: 3px 6px; background: #fef3c7; border-bottom: 1.5px solid #d97706;
-    color: #92400e; font-size: 10px; font-weight: 700; flex-shrink: 0;
-  }
-  .storage-warn.open { display: flex; }
-  .storage-warn span { flex: 1; min-width: 0; line-height: 1.3; }
-  .storage-warn button { padding: 1px 5px; font-size: 9.5px; border-color: #d97706; color: #92400e; background: #fff; }
-
-  .section-bar {
-    display: flex; align-items: center; gap: 3px; padding: 2px 6px;
-    background: #e2e8f0; border-bottom: 1.5px solid #64748b; overflow-x: auto; flex-shrink: 0;
-  }
-  .sec-tab {
-    padding: 2px 6px; border-radius: 4px; font-size: 10.5px; white-space: nowrap;
-    background: #fff; border: 1.5px solid #64748b; color: var(--text);
-    display: inline-flex; align-items: center; gap: 3px;
-    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-  }
-  .sec-tab.sec-add-btn { min-width: 26px; justify-content: center; padding: 2px 7px; font-weight: 900; }
-  .sec-tab.active { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
-  .sec-dot { width: 5px; height: 5px; border-radius: 50%; background: #ea580c; display: inline-block; }
-  .sec-tab.active .sec-dot { background: #fde047; }
-  .sec-tools { margin-left: auto; display: flex; gap: 2px; flex-shrink: 0; }
-  .sec-tools button { padding: 2px 5px; font-size: 10px; }
-
-  .preview-bar {
-    display: flex; align-items: center; justify-content: space-between; gap: 4px;
-    padding: 2px 6px; background: #f8fafc; border-bottom: 1px solid #cbd5e1; flex-shrink: 0;
-  }
-  .hud-info {
-    flex: 1; min-width: 0; font-size: 10px; font-weight: 700; color: var(--text);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .hud-btns { display: flex; gap: 2px; flex-shrink: 0; }
-  .hud-btns button { padding: 2px 5px; font-size: 10px; background: #fff; line-height: 1.25; }
-  .hud-btns button.zoom-btn { min-width: 24px; font-size: 12px; font-weight: 900; padding: 1px 4px; }
-
-  .preview-wrap {
-    position: relative; flex: 0 0 42dvh; min-height: 160px; background: #fff;
-    border-bottom: 2px solid #334155; overflow: hidden; touch-action: none;
-  }
-  .preview-wrap.dock-open { flex: 1 1 0%; min-height: 120px; }
-  #previewSvg { width: 100%; height: 100%; display: block; background: #fff; }
-
-  .editor-area { flex: 1; display: flex; flex-direction: column; overflow: visible; min-height: 0; background: #f8fafc; }
-  .editor-area.dock-open { flex: 0 0 auto; }
-  .side-tabs { display: grid; grid-template-columns: 1fr 1fr; background: #f1f5f9; border-bottom: 1.5px solid #64748b; flex-shrink: 0; }
-  .side-tab {
-    padding: 4px; text-align: center; font-weight: 800; font-size: 11px;
-    border-bottom: 2.5px solid transparent; color: #475569; cursor: pointer;
-  }
-  .side-tab.road.active { color: #92400e; border-bottom-color: #d97706; background: #fef3c7; }
-  .side-tab.priv.active { color: #065f46; border-bottom-color: #059669; background: #d1fae5; }
-
-  .item-list { flex: 1; overflow-y: auto; padding: 4px 6px 6px; display: flex; flex-direction: column; gap: 3px; min-height: 36px; }
-  .editor-area.dock-open .item-list { flex: 0 1 auto; max-height: 74px; min-height: 34px; padding: 3px 6px; gap: 2px; }
-  .seg-card {
-    display: flex; align-items: center; justify-content: space-between;
-    background: #fff; border: 1.5px solid #64748b; border-radius: 4px; padding: 3px 5px; gap: 3px; flex-shrink: 0;
-  }
-  .seg-card.editing, .seg-card.dual-target { border-color: #0284c7; background: #e0f2fe; box-shadow: 0 0 0 1px #0284c7; }
-  .seg-card.insert-after { border-bottom: 3px solid #059669; }
-  .dual-card {
-    display: flex; align-items: center; justify-content: space-between;
-    background: #f1f5f9; border: 1.5px solid #64748b; border-left: 3.5px solid #0369a1;
-    border-radius: 4px; padding: 2px 5px; gap: 3px; margin-left: 14px; flex-shrink: 0;
-  }
-  .dual-card.editing { border-color: #0284c7; background: #e0f2fe; box-shadow: 0 0 0 1px #0284c7; }
-  .dual-card.insert-after { border-bottom: 3px solid #059669; }
-
-  .seg-idx {
-    width: 17px; height: 17px; border-radius: 50%; background: #e2e8f0; border: 1px solid #64748b;
-    display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; flex-shrink: 0;
-  }
-  .dual-idx {
-    padding: 0 4px; border-radius: 3px; background: #e0f2fe; color: #0369a1; border: 1px solid #0284c7;
-    font-size: 8.5px; font-weight: 800; flex-shrink: 0;
-  }
-  .seg-main { flex: 1; min-width: 0; cursor: pointer; line-height: 1.2; }
-  .seg-val { font-family: monospace; font-size: 12px; font-weight: 800; }
-  .seg-type { font-size: 11px; font-weight: 700; color: #0369a1; margin-left: 4px; }
-  .seg-sub { font-size: 9px; font-weight: 600; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .seg-ops { display: flex; gap: 2px; flex-shrink: 0; }
-  .seg-ops button { padding: 2px 4px; font-size: 9.5px; line-height: 1.25; }
-  .seg-ops button.has-dual { border-color: #0284c7; background: #e0f2fe; color: #0369a1; }
-  .seg-ops button.active-dual { background: #0369a1; border-color: #0369a1; color: #fff; }
-  .seg-ops button.del-btn { color: #b91c1c; border-color: #dc2626; background: #fef2f2; }
-
-  .dock-collapsed-bar {
-    background: #e2e8f0; border-top: 2px solid #334155;
-    padding: 6px 8px calc(7px + env(safe-area-inset-bottom)); display: flex; gap: 6px; flex-shrink: 0;
-  }
-  .dock-collapsed-bar button.open-btn { flex: 1; padding: 8px; font-size: 12.5px; background: #047857; border-color: #047857; color: #fff; }
-
-  .input-dock {
-    position: relative; background: #e2e8f0; border-top: 2px solid #334155;
-    padding: 3px 6px calc(4px + env(safe-area-inset-bottom)); flex-shrink: 0;
-  }
-  .input-dock.dual-mode { background: #dbeafe; border-top-color: #0369a1; }
-  .mode-banner { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; font-weight: 800; margin-bottom: 2px; gap: 4px; }
-  .calc-mode-switch { display: flex; gap: 2px; background: #fff; padding: 1px; border-radius: 4px; border: 1.5px solid #475569; }
-  .calc-mode-btn { padding: 1px 5px; font-size: 9.5px; border: none; background: transparent; color: #475569; border-radius: 3px; }
-  .calc-mode-btn.active { background: var(--accent-dark); color: #fff; }
-  .input-row { display: flex; gap: 3px; align-items: center; margin-bottom: 3px; }
-  .type-box { flex: 1 1 0%; min-width: 0; }
-  .type-box input {
-    padding: 3px 5px; font-size: 11.5px; font-weight: 700; background: #fff; color: var(--text);
-    border: 1.5px solid #475569; caret-color: transparent; cursor: pointer;
-  }
-  .type-box input.chips-active, .type-box input.direct-editing {
-    border-color: #0284c7; background: #f0f9ff; box-shadow: inset 0 0 0 1px #0284c7;
-  }
-  .type-box input.direct-editing { caret-color: auto; cursor: text; }
-  .disp-box {
-    flex: 0 0 auto; background: #fff; border: 1.5px solid #475569; border-radius: 4px;
-    padding: 3px 4px; gap: 2px; font-family: monospace; font-size: 11.5px; font-weight: 800; cursor: pointer;
-    display: flex; justify-content: space-between; align-items: center; min-width: 0;
-  }
-  .disp-box.dim-short { flex: 0 0 78px; }
-  .disp-box.dim-dy { flex: 0 0 90px; }
-  .disp-box.active { border-color: #0284c7; background: #f0f9ff; box-shadow: inset 0 0 0 1.5px #0284c7; }
-  .disp-box.overwrite .disp-val { background: #bae6fd; padding: 0 2px; border-radius: 3px; }
-  .disp-label { font-size: 9px; font-weight: 700; color: #475569; font-family: sans-serif; white-space: nowrap; flex-shrink: 0; }
-  .disp-val { white-space: nowrap; letter-spacing: -0.2px; }
-  .hyp-preview-line {
-    font-size: 9.5px; font-weight: 700; background: #fff; border: 1px solid #94a3b8;
-    border-radius: 4px; padding: 1px 5px; font-family: monospace; margin-bottom: 3px;
-  }
-  .hyp-cycle-btn {
-    padding: 3px 4px; font-size: 9px; background: #e0f2fe; border-color: #0284c7; color: #0369a1; flex-shrink: 0;
-  }
-
-  .chips-popup {
-    display: none; position: absolute; left: 5px; right: 5px; bottom: 100%; margin-bottom: 2px;
-    z-index: 40; background: #fff; border: 2px solid #0284c7; border-radius: 7px;
-    padding: 4px 5px; box-shadow: 0 -4px 12px rgba(15,23,42,0.2);
-  }
-  .chips-popup.open { display: block; }
-  .chips-popup-head { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 800; color: #0369a1; margin-bottom: 3px; gap: 4px; }
-  .chips-popup-actions { display: flex; gap: 4px; align-items: center; }
-  .chips-popup-head button { padding: 2px 6px; font-size: 10px; }
-  .chips-popup-head button.btn-direct-input { background: #0369a1; border-color: #0369a1; color: #fff; padding: 2px 7px; }
-  .chips-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
-  .chip {
-    padding: 5px 3px; border-radius: 4px; font-size: 10.5px; font-weight: 700; text-align: center;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f8fafc; border: 1.5px solid #64748b;
-  }
-  .chip.selected { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
-
-  .keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
-  .keypad button { padding: 4px 2px; min-height: 31px; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
-  .keypad button.op-l { background: #e0f2fe; border-color: #0284c7; color: #0369a1; font-size: 10.5px; }
-  .keypad button.op-sign { background: #e0e7ff; border-color: #4f46e5; color: #312e81; font-size: 15px; font-weight: 900; }
-  .keypad button.op-tab { background: #0369a1; border-color: #0369a1; color: #fff; font-size: 10.5px; }
-  .keypad button.op-dot { font-size: 16px; background: #f8fafc; }
-  .keypad button.op-clear { background: #fef3c7; border-color: #d97706; color: #92400e; font-size: 10.5px; }
-  .keypad button.op-cancel { background: #cbd5e1; border-color: #475569; font-size: 10.5px; }
-  .keypad button.op-add { background: #047857; border-color: #047857; color: #fff; font-size: 12.5px; grid-row: span 2; }
-  .keypad button.op-add.dual-commit { background: #0369a1; border-color: #0369a1; color: #fff; }
-
-  .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.72); display: none; align-items: center; justify-content: center; padding: 8px; z-index: 100; }
-  .modal-backdrop.open { display: flex; }
-  .modal { background: #fff; border: 2px solid #334155; border-radius: 10px; width: 100%; max-width: 540px; max-height: 92dvh; display: flex; flex-direction: column; }
-  .modal-head { padding: 9px 12px; border-bottom: 1.5px solid #cbd5e1; background: #f8fafc; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
-  .modal-body { padding: 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; }
-  .modal-foot { padding: 9px 12px; border-top: 1.5px solid #cbd5e1; background: #f8fafc; border-radius: 0 0 8px 8px; display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
-  input[type="text"], input[type="number"], select { width: 100%; background: #fff; color: var(--text); border: 1.5px solid #64748b; border-radius: 5px; padding: 5px 6px; font-size: 12px; font-weight: 600; }
-  .layer-card { background: #f8fafc; padding: 6px 8px; border-radius: 6px; border: 1.5px solid #94a3b8; display: grid; grid-template-columns: 20px 1fr 130px; gap: 6px; align-items: center; }
-  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-  label.chk { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; cursor: pointer; line-height: 1.35; }
+:root{--bg:#fff;--panel:#f1f5f9;--border:#475569;--text:#0f172a;--muted:#475569;--accent:#0284c7;--accent-dark:#0369a1}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);font:12px -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100dvh;max-width:960px;margin:0 auto;background:#fff;overflow:hidden}
+header,.project-bar,.storage-warn,.section-bar,.preview-bar,.side-tabs,.dock-collapsed-bar,.input-dock{flex-shrink:0}
+header,.preview-bar{display:flex;align-items:center;justify-content:space-between;background:#f8fafc}
+header{padding:3px 6px;border-bottom:1.5px solid #334155;gap:3px}
+.brand{font-weight:800;font-size:12px;display:flex;align-items:center;gap:3px;white-space:nowrap}
+.badge{font-size:9px;background:var(--accent-dark);color:#fff;padding:1px 3px;border-radius:3px}
+.header-actions,.sec-tools,.hud-btns,.seg-ops,.chips-popup-actions{display:flex;gap:2px;flex-shrink:0}
+.header-actions{gap:3px;flex-wrap:nowrap}
+button{background:#fff;color:var(--text);border:1.5px solid var(--border);border-radius:4px;padding:4px 5px;font-size:10.5px;font-weight:700;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.header-actions button{padding:3px 4.5px;font-size:10px}
+button:active{transform:scale(.97);background:#e2e8f0}
+button:disabled{opacity:.35;pointer-events:none}
+button.primary{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff}
+button.success{background:#047857;border-color:#047857;color:#fff}
+button.danger{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.project-bar{display:flex;align-items:center;gap:4px;padding:2px 6px;background:var(--panel);border-bottom:1px solid #94a3b8}
+.project-bar label{font-size:10px;font-weight:700;white-space:nowrap}
+.project-bar input{flex:1;background:#fff;color:var(--text);border:1.5px solid #64748b;border-radius:4px;padding:2px 5px;font-size:11px;font-weight:600;min-width:0}
+.storage-warn{display:none;align-items:center;justify-content:space-between;gap:6px;padding:3px 6px;background:#fef3c7;border-bottom:1.5px solid #d97706;color:#92400e;font-size:10px;font-weight:700}
+.storage-warn.open{display:flex}
+.storage-warn span{flex:1;min-width:0;line-height:1.3}
+.storage-warn button{padding:1px 5px;font-size:9.5px;border-color:#d97706;color:#92400e}
+.section-bar{display:flex;align-items:center;gap:3px;padding:2px 6px;background:#e2e8f0;border-bottom:1.5px solid #64748b;overflow-x:auto}
+.sec-tab{padding:2px 6px;font-size:10.5px;border-color:#64748b;display:inline-flex;align-items:center;gap:3px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sec-tab.sec-add-btn{min-width:26px;justify-content:center;padding:2px 7px;font-weight:900}
+.sec-tab.active{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff}
+.sec-dot{width:5px;height:5px;border-radius:50%;background:#ea580c;display:inline-block}
+.sec-tab.active .sec-dot{background:#fde047}
+.sec-tools{margin-left:auto}
+.sec-tools button,.hud-btns button{padding:2px 5px;font-size:10px}
+.preview-bar{gap:4px;padding:2px 6px;border-bottom:1px solid #cbd5e1}
+.hud-info{flex:1;min-width:0;font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-btns button{line-height:1.25}
+.hud-btns button.zoom-btn{min-width:24px;font-size:12px;font-weight:900;padding:1px 4px}
+.preview-wrap{position:relative;flex:0 0 42dvh;min-height:160px;background:#fff;border-bottom:2px solid #334155;overflow:hidden;touch-action:none}
+.preview-wrap.dock-open{flex:1 1 0%;min-height:120px}
+#previewSvg{width:100%;height:100%;display:block;background:#fff}
+.editor-area{flex:1;display:flex;flex-direction:column;overflow:visible;min-height:0;background:#f8fafc}
+.editor-area.dock-open{flex:0 0 auto}
+.side-tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--panel);border-bottom:1.5px solid #64748b}
+.side-tab{padding:4px;text-align:center;font-weight:800;font-size:11px;border-bottom:2.5px solid transparent;color:var(--muted);cursor:pointer}
+.side-tab.road.active{color:#92400e;border-bottom-color:#d97706;background:#fef3c7}
+.side-tab.priv.active{color:#065f46;border-bottom-color:#059669;background:#d1fae5}
+.item-list{flex:1;overflow-y:auto;padding:4px 6px 6px;display:flex;flex-direction:column;gap:3px;min-height:36px}
+.editor-area.dock-open .item-list{flex:0 1 auto;max-height:74px;min-height:34px;padding:3px 6px;gap:2px}
+.seg-card,.dual-card{display:flex;align-items:center;justify-content:space-between;border:1.5px solid #64748b;border-radius:4px;gap:3px;flex-shrink:0}
+.seg-card{background:#fff;padding:3px 5px}
+.dual-card{background:var(--panel);border-left:3.5px solid var(--accent-dark);padding:2px 5px;margin-left:14px}
+.seg-card.editing,.seg-card.dual-target,.dual-card.editing{border-color:var(--accent);background:#e0f2fe;box-shadow:0 0 0 1px var(--accent)}
+.seg-card.insert-after,.dual-card.insert-after{border-bottom:3px solid #059669}
+.seg-idx{width:17px;height:17px;border-radius:50%;background:#e2e8f0;border:1px solid #64748b;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;flex-shrink:0}
+.dual-idx{padding:0 4px;border-radius:3px;background:#e0f2fe;color:var(--accent-dark);border:1px solid var(--accent);font-size:8.5px;font-weight:800;flex-shrink:0}
+.seg-main{flex:1;min-width:0;cursor:pointer;line-height:1.2}
+.seg-val{font-family:monospace;font-size:12px;font-weight:800}
+.seg-type{font-size:11px;font-weight:700;color:var(--accent-dark);margin-left:4px}
+.seg-sub{font-size:9px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg-ops button{padding:2px 4px;font-size:9.5px;line-height:1.25}
+.seg-ops button.has-dual{border-color:var(--accent);background:#e0f2fe;color:var(--accent-dark)}
+.seg-ops button.active-dual{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff}
+.seg-ops button.del-btn{color:#b91c1c;border-color:#dc2626;background:#fef2f2}
+.dock-collapsed-bar{background:#e2e8f0;border-top:2px solid #334155;padding:6px 8px calc(7px + env(safe-area-inset-bottom));display:flex;gap:6px}
+.dock-collapsed-bar button.open-btn{flex:1;padding:8px;font-size:12.5px;background:#047857;border-color:#047857;color:#fff}
+.input-dock{position:relative;background:#e2e8f0;border-top:2px solid #334155;padding:3px 6px calc(4px + env(safe-area-inset-bottom))}
+.input-dock.dual-mode{background:#dbeafe;border-top-color:var(--accent-dark)}
+.mode-banner,.chips-popup-head{display:flex;justify-content:space-between;align-items:center;font-weight:800;gap:4px}
+.mode-banner{font-size:9.5px;margin-bottom:2px}
+.calc-mode-switch{display:flex;gap:2px;background:#fff;padding:1px;border-radius:4px;border:1.5px solid var(--border)}
+.calc-mode-btn{padding:1px 5px;font-size:9.5px;border:none;background:transparent;color:var(--muted);border-radius:3px}
+.calc-mode-btn.active{background:var(--accent-dark);color:#fff}
+.input-row{display:flex;gap:3px;align-items:center;margin-bottom:3px}
+.type-box{flex:1 1 0%;min-width:0}
+.type-box input{padding:3px 5px;font-size:11.5px;font-weight:700;background:#fff;color:var(--text);border:1.5px solid var(--border);caret-color:transparent;cursor:pointer}
+.type-box input.chips-active,.type-box input.direct-editing{border-color:var(--accent);background:#f0f9ff;box-shadow:inset 0 0 0 1px var(--accent)}
+.type-box input.direct-editing{caret-color:auto;cursor:text}
+.disp-box{flex:0 0 auto;background:#fff;border:1.5px solid var(--border);border-radius:4px;padding:3px 4px;gap:2px;font:800 11.5px monospace;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-width:0}
+.disp-box.dim-short{flex-basis:78px}
+.disp-box.dim-dy{flex-basis:90px}
+.disp-box.active{border-color:var(--accent);background:#f0f9ff;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.disp-box.overwrite .disp-val{background:#bae6fd;padding:0 2px;border-radius:3px}
+.disp-label{font:700 9px sans-serif;color:var(--muted);white-space:nowrap;flex-shrink:0}
+.disp-val{white-space:nowrap;letter-spacing:-.2px}
+.hyp-preview-line{font:700 9.5px monospace;background:#fff;border:1px solid #94a3b8;border-radius:4px;padding:1px 5px;margin-bottom:3px}
+.hyp-cycle-btn{padding:3px 4px;font-size:9px;background:#e0f2fe;border-color:var(--accent);color:var(--accent-dark);flex-shrink:0}
+.chips-popup{display:none;position:absolute;left:5px;right:5px;bottom:100%;margin-bottom:2px;z-index:40;background:#fff;border:2px solid var(--accent);border-radius:7px;padding:4px 5px;box-shadow:0 -4px 12px rgba(15,23,42,.2)}
+.chips-popup.open{display:block}
+.chips-popup-head{font-size:10px;color:var(--accent-dark);margin-bottom:3px}
+.chips-popup-actions{gap:4px;align-items:center}
+.chips-popup-head button{padding:2px 6px;font-size:10px}
+.chips-popup-head button.btn-direct-input{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff;padding:2px 7px}
+.chips-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.chip{padding:5px 3px;font-size:10.5px;text-align:center;overflow:hidden;text-overflow:ellipsis;background:#f8fafc;border-color:#64748b}
+.chip.selected{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff}
+.keypad{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.keypad button{padding:4px 2px;min-height:31px;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.keypad button.op-l{background:#e0f2fe;border-color:var(--accent);color:var(--accent-dark);font-size:10.5px}
+.keypad button.op-sign{background:#e0e7ff;border-color:#4f46e5;color:#312e81;font-size:15px;font-weight:900}
+.keypad button.op-tab{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff;font-size:10.5px}
+.keypad button.op-dot{font-size:16px;background:#f8fafc}
+.keypad button.op-clear{background:#fef3c7;border-color:#d97706;color:#92400e;font-size:10.5px}
+.keypad button.op-cancel{background:#cbd5e1;border-color:var(--border);font-size:10.5px}
+.keypad button.op-add{background:#047857;border-color:#047857;color:#fff;font-size:12.5px;grid-row:span 2}
+.keypad button.op-add.dual-commit{background:var(--accent-dark);border-color:var(--accent-dark)}
+.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.72);display:none;align-items:center;justify-content:center;padding:8px;z-index:100}
+.modal-backdrop.open{display:flex}
+.modal{background:#fff;border:2px solid #334155;border-radius:10px;width:100%;max-width:540px;max-height:92dvh;display:flex;flex-direction:column}
+.modal-head,.modal-foot{padding:9px 12px;background:#f8fafc;display:flex;align-items:center}
+.modal-head{border-bottom:1.5px solid #cbd5e1;border-radius:8px 8px 0 0;justify-content:space-between;font-weight:800}
+.modal-body{padding:10px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:9px}
+.modal-foot{border-top:1.5px solid #cbd5e1;border-radius:0 0 8px 8px;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+input[type="text"],input[type="number"],select{width:100%;background:#fff;color:var(--text);border:1.5px solid #64748b;border-radius:5px;padding:5px 6px;font-size:12px;font-weight:600}
+.layer-card{background:#f8fafc;padding:6px 8px;border-radius:6px;border:1.5px solid #94a3b8;display:grid;grid-template-columns:20px 1fr 130px;gap:6px;align-items:center}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+label.chk{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;cursor:pointer;line-height:1.35}
+.flbl{font-size:10px;font-weight:700}
 </style>
 </head>
 <body>
@@ -226,7 +132,7 @@
       <button id="undoBtn" onclick="undoAction()" disabled title="直前の操作を取り消す">↩戻す</button>
       <button onclick="resetNewProject()">新規</button>
       <button onclick="exportJSON()">保存</button>
-      <button onclick="document.getElementById('jsonFile').click()">読込</button>
+      <button onclick="$('jsonFile').click()">読込</button>
       <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)">
       <button class="primary" onclick="openExportModal()">DXF</button>
     </div>
@@ -234,7 +140,7 @@
 
   <div class="project-bar">
     <label for="projectNameInput">現場名</label>
-    <input type="text" id="projectNameInput" placeholder="例: 姶良市〇〇町" oninput="onProjectNameChange(this.value)">
+    <input type="text" id="projectNameInput" maxlength="120" placeholder="例: 姶良市〇〇町" oninput="onProjectNameChange(this.value)">
   </div>
 
   <div class="storage-warn" id="storageWarn" role="alert">
@@ -254,19 +160,15 @@
     </div>
   </div>
 
-  <div class="preview-wrap" id="previewWrap">
-    <svg id="previewSvg" xmlns="http://www.w3.org/2000/svg"></svg>
-  </div>
+  <div class="preview-wrap" id="previewWrap"><svg id="previewSvg" xmlns="http://www.w3.org/2000/svg"></svg></div>
 
   <div class="editor-area" id="editorArea">
     <div class="side-tabs" id="sideTabs"></div>
     <div class="item-list" id="itemList"></div>
-
     <div class="dock-collapsed-bar" id="dockCollapsedBar">
       <button class="open-btn" onclick="openInputDock()">＋ 新規区間を追加（テンキー展開）</button>
     </div>
-
-    <div class="input-dock" id="inputDock" style="display:none;">
+    <div class="input-dock" id="inputDock" style="display:none">
       <div class="chips-popup" id="structChipsWrap">
         <div class="chips-popup-head">
           <span>構造物名を選択</span>
@@ -277,42 +179,30 @@
         </div>
         <div class="chips-grid" id="structChips"></div>
       </div>
-
       <div class="mode-banner">
         <span id="modeLabel">新規追加（境界側から外側へ）</span>
-        <div style="display:flex; gap:3px; align-items:center;">
+        <div style="display:flex;gap:3px;align-items:center">
           <div class="calc-mode-switch">
             <button class="calc-mode-btn active" id="btnModeNormal" onclick="setInputMode('normal')">通常(水/高)</button>
             <button class="calc-mode-btn" id="btnModeHyp" onclick="setInputMode('hyp')">斜辺計算</button>
           </div>
-          <button style="padding:1px 5px; font-size:9.5px;" onclick="closeInputDock()">▼収納</button>
+          <button style="padding:1px 5px;font-size:9.5px" onclick="closeInputDock()">▼収納</button>
         </div>
       </div>
-
       <div class="input-row" id="normalInputRow">
-        <div class="type-box"><input type="text" id="inputType" value="" placeholder="構造物名" readonly inputmode="none" enterkeyhint="done" onclick="onTypeFieldTap(this)" onblur="onTypeInputBlur(this)" onkeydown="onTypeInputKeydown(event, this)" oninput="onTypeInputChange()"></div>
-        <div class="disp-box dim-short active" id="boxDx" onclick="setFocusField('dx')">
-          <span class="disp-label">水平</span><span class="disp-val" id="valDx">---</span>
-        </div>
-        <div class="disp-box dim-dy" id="boxDy" onclick="setFocusField('dy')">
-          <span class="disp-label">高低差</span><span class="disp-val" id="valDy">L</span>
-        </div>
+        <div class="type-box"><input type="text" id="inputType" maxlength="80" placeholder="構造物名" readonly inputmode="none" enterkeyhint="done" onclick="onTypeFieldTap(this)" onblur="onTypeInputBlur(this)" onkeydown="onTypeInputKeydown(event,this)" oninput="onTypeInput(this)"></div>
+        <div class="disp-box dim-short active" id="boxDx" onclick="setFocusField('dx')"><span class="disp-label">水平</span><span class="disp-val" id="valDx">---</span></div>
+        <div class="disp-box dim-dy" id="boxDy" onclick="setFocusField('dy')"><span class="disp-label">高低差</span><span class="disp-val" id="valDy">L</span></div>
       </div>
-
-      <div id="hypInputSection" style="display:none;">
+      <div id="hypInputSection" style="display:none">
         <div class="input-row">
-          <div class="type-box"><input type="text" id="inputTypeHyp" value="" placeholder="構造物名" readonly inputmode="none" enterkeyhint="done" onclick="onTypeFieldTap(this)" onblur="onTypeInputBlur(this)" onkeydown="onTypeInputKeydown(event, this)" oninput="syncHypType(this.value)"></div>
-          <div class="disp-box dim-short active" id="boxHypL" onclick="setFocusField('hypL')">
-            <span class="disp-label">斜辺L</span><span class="disp-val" id="valHypL">---</span>
-          </div>
-          <div class="disp-box dim-dy" id="boxHypSub" onclick="setFocusField('hypSub')">
-            <span class="disp-label" id="lblHypSub">高低差</span><span class="disp-val" id="valHypSub">---</span>
-          </div>
+          <div class="type-box"><input type="text" id="inputTypeHyp" maxlength="80" placeholder="構造物名" readonly inputmode="none" enterkeyhint="done" onclick="onTypeFieldTap(this)" onblur="onTypeInputBlur(this)" onkeydown="onTypeInputKeydown(event,this)" oninput="onTypeInput(this)"></div>
+          <div class="disp-box dim-short active" id="boxHypL" onclick="setFocusField('hypL')"><span class="disp-label">斜辺L</span><span class="disp-val" id="valHypL">---</span></div>
+          <div class="disp-box dim-dy" id="boxHypSub" onclick="setFocusField('hypSub')"><span class="disp-label" id="lblHypSub">高低差</span><span class="disp-val" id="valHypSub">---</span></div>
           <button class="hyp-cycle-btn" onclick="cycleHypSubType()">高⇔水⇔分</button>
         </div>
         <div class="hyp-preview-line" id="hypCalcPreview"><span>斜辺長と高低差(または水平・法勾配)を入力してください</span></div>
       </div>
-
       <div class="keypad">
         <button onclick="pressKey('7')">7</button><button onclick="pressKey('8')">8</button><button onclick="pressKey('9')">9</button>
         <button class="op-l" onclick="pressSpecial('L')">L (0)</button><button class="op-l" onclick="pressQuickDx('0')">水平0</button>
@@ -329,27 +219,18 @@
 
 <div class="modal-backdrop" id="exportModal">
   <div class="modal">
-    <div class="modal-head">
-      <span id="exportModalTitle">DXF出力・共有（全1断面）</span>
-      <button onclick="closeModal('exportModal')">✕</button>
-    </div>
+    <div class="modal-head"><span id="exportModalTitle">DXF出力・共有（全1断面）</span><button onclick="closeModal('exportModal')">✕</button></div>
     <div class="modal-body">
       <div class="form-grid">
-        <div><label style="font-size:10px; font-weight:700;">ファイル名</label><input type="text" id="exportFileName" value="道路境界断面図.dxf"></div>
-        <div>
-          <label style="font-size:10px; font-weight:700;">文字コード</label>
-          <select id="exportEncoding" onchange="syncOptionsFromUI()">
-            <option value="sjis" selected>Shift-JIS (国産CAD標準)</option>
-            <option value="utf8">UTF-8 (AutoCAD等)</option>
-          </select>
-        </div>
-        <div><label style="font-size:10px; font-weight:700;">文字高さ (m)</label><input type="number" id="dxfTextHeight" value="0.12" step="0.01" min="0.03" max="5" onchange="syncOptionsFromUI();"></div>
-        <div><label style="font-size:10px; font-weight:700;">垂直寸法を出す最小高低差(m)</label><input type="number" id="optMinVertDim" value="0.05" step="0.01" min="0" onchange="syncOptionsFromUI(); renderPreview();"></div>
+        <div><label class="flbl">ファイル名</label><input type="text" id="exportFileName" value="道路境界断面図.dxf"></div>
+        <div><label class="flbl">文字コード</label><select id="exportEncoding" onchange="syncOptionsFromUI()"><option value="sjis" selected>Shift-JIS (国産CAD標準)</option><option value="utf8">UTF-8 (AutoCAD等)</option></select></div>
+        <div><label class="flbl">文字高さ (m)</label><input type="number" id="dxfTextHeight" value="0.12" step="0.01" min="0.03" max="5" onchange="syncOptionsFromUI()"></div>
+        <div><label class="flbl">垂直寸法を出す最小高低差(m)</label><input type="number" id="optMinVertDim" value="0.05" step="0.01" min="0" onchange="syncOptionsFromUI();renderPreview()"></div>
       </div>
-      <label class="chk"><input type="checkbox" id="optSideLabels" checked onchange="syncOptionsFromUI();">「道路側 / 官民境界 / 申請地側」の見出し文字を出力する</label>
-      <label class="chk"><input type="checkbox" id="optBoundaryLine" checked onchange="syncOptionsFromUI();">官民境界位置（X=0）に一点鎖線の基準補助線を出力する</label>
-      <div style="font-size:11px; font-weight:800; margin-top:2px;">レイヤ名・出力ON/OFF設定</div>
-      <div id="layerSettings" style="display:flex; flex-direction:column; gap:5px;"></div>
+      <label class="chk"><input type="checkbox" id="optSideLabels" checked onchange="syncOptionsFromUI()">「道路側 / 官民境界 / 申請地側」の見出し文字を出力する</label>
+      <label class="chk"><input type="checkbox" id="optBoundaryLine" checked onchange="syncOptionsFromUI()">官民境界位置（X=0）に一点鎖線の基準補助線を出力する</label>
+      <div style="font-size:11px;font-weight:800;margin-top:2px">レイヤ名・出力ON/OFF設定</div>
+      <div id="layerSettings" style="display:flex;flex-direction:column;gap:5px"></div>
     </div>
     <div class="modal-foot">
       <button onclick="closeModal('exportModal')">閉じる</button>
@@ -360,260 +241,180 @@
 </div>
 
 <script>
-const SJIS_MAP = new Map();
-(function initShiftJISMap() {
+const $ = id => document.getElementById(id);
+const STORAGE_KEY = 'road_boundary_section_state_v150';
+const LEGACY_STORAGE_KEYS = ['v149','v148','v147','v146','v145','v144','v143','v142','v132','v131','v130'].map(v => `road_boundary_section_state_${v}`);
+const MAX_ABS_DIM = 100000, MAX_SLOPE_BU = 10000, MAX_NUM_INPUT_LEN = 12, MAX_UNDO = 30;
+const DEFAULT_STRUCTURES = ['AS車道','AS歩道','側溝','U字溝','L型側溝','歩車道B','CB','擁壁','間知BL','法面','土','張コン','コンクリート','AS舗装','地先境界B'];
+const FIXED_CAD_COLORS = { surface:{aci:7}, dimH:{aci:4}, dimV:{aci:4}, text:{aci:8}, boundary:{aci:1} };
+const DEFAULT_LAYER_LABELS = { surface:'断面折れ線(二重含)', dimH:'水平寸法', dimV:'垂直寸法', text:'構造物名・引出破線' };
+const escMap = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, m => escMap[m]);
+const sanitizeFileBaseName = r => String(r || '').trim().replace(/[\\\/:*?"<>|]/g, '_');
+const sanitizeLayerName = (n, fb) => String(n || '').replace(/[<>\\\/":;?*|,=\s']/g, '_').replace(/^_+|_+$/g, '') || fb;
+const normalizeAsciiNumStr = r => String(r ?? '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/．/g,'.').replace(/＋/g,'+').replace(/[－−―]/g,'-').replace(/[Ｌｌ]/g,'L').replace(/\u3000/g,' ').trim();
+const isValidUnsignedNumStr = s => /^(?:\d+\.?\d*|\.\d+)$/.test(s);
+const isValidSignedNumStr = s => /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s);
+const round3 = val => {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 0;
+  const s = Math.abs(n);
+  if (!s) return 0;
+  const str = String(s);
+  const r = (s < 1e12 && !/[eE]/.test(str)) ? Math.round(Number(`${str}e+3`)) / 1000 : Math.round((s + Number.EPSILON * Math.max(1, s)) * 1000) / 1000;
+  return (!Number.isFinite(r) || !r) ? 0 : (n < 0 ? -r : r);
+};
+const toMmInt = v => Math.round(round3(Math.max(0, Number(v) || 0)) * 1000);
+const fmtNum = n => { const r = round3(Math.abs(n)); return r ? r.toFixed(3).replace(/\.?0+$/, '') : '0'; };
+const fmtDimVal = (n, sub = false) => { const b = round3(Math.abs(n)).toFixed(3).replace(/0$/, ''); return sub ? `(${b})` : b; };
+const r2 = n => Math.round(n * 100) / 100;
+const f4 = n => (Math.abs(n) < 5e-5 ? 0 : n).toFixed(4);
+const formatLabelText = (raw, sub = false) => { const t = String(raw || '').trim(); return t ? (sub ? `(${t})` : t) : ''; };
+const estimateTextWidth = (str, h) => { let u = 0; for (let i = 0; i < str.length; i++) u += str.charCodeAt(i) <= 0x7F ? 0.62 : 1.05; return u * h; };
+const getSignedDy = seg => {
+  if (!seg || seg.dyType === 'L') return 0;
+  const v = round3(Math.abs(Number(seg.dyVal) || 0));
+  return (!Number.isFinite(v) || !v) ? 0 : (seg.dyType === '+' ? v : (seg.dyType === '-' ? -v : 0));
+};
+const getTypeVal = () => $('inputType')?.value || '';
+const setTypeVal = (v, skipEl = null) => ['inputType','inputTypeHyp'].forEach(id => { const el = $(id); if (el && el !== skipEl) el.value = v; });
+
+let sjisMapCache = null;
+function getSjisMap() {
+  if (sjisMapCache) return sjisMapCache;
+  sjisMapCache = new Map();
   try {
-    const dec = new TextDecoder('shift_jis');
-    for (let b = 0xA1; b <= 0xDF; b++) {
-      const ch = dec.decode(new Uint8Array([b]));
-      if (ch && ch !== '\uFFFD' && !SJIS_MAP.has(ch)) SJIS_MAP.set(ch, [b]);
-    }
-    for (const [s, e] of [[0x81, 0x9F], [0xE0, 0xEA]]) {
+    const dec = new TextDecoder('shift_jis'), b1a = new Uint8Array(1), b2a = new Uint8Array(2);
+    const put = (ch, arr) => { if (ch && ch !== '\uFFFD' && !sjisMapCache.has(ch)) sjisMapCache.set(ch, arr); };
+    for (let b = 0xA1; b <= 0xDF; b++) { b1a[0] = b; put(dec.decode(b1a), [b]); }
+    for (const [s, e] of [[0x81,0x9F],[0xE0,0xEA]]) {
       for (let b1 = s; b1 <= e; b1++) {
+        b2a[0] = b1;
         for (let b2 = 0x40; b2 <= 0xFC; b2++) {
           if (b2 === 0x7F) continue;
-          const ch = dec.decode(new Uint8Array([b1, b2]));
-          if (ch && ch !== '\uFFFD' && !SJIS_MAP.has(ch)) SJIS_MAP.set(ch, [b1, b2]);
+          b2a[1] = b2; put(dec.decode(b2a), [b1, b2]);
         }
       }
     }
   } catch (e) {}
-})();
-
+  return sjisMapCache;
+}
 function encodeStringBytes(str, encoding) {
   if (encoding === 'utf8') return new TextEncoder().encode(str);
-  const out = [];
+  const map = getSjisMap(), out = [];
   for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i);
-    if (code <= 0x7F) out.push(code);
-    else {
-      const m = SJIS_MAP.get(str[i]);
-      out.push(...(m || [0x3F]));
-    }
+    const c = str.charCodeAt(i);
+    if (c <= 0x7F) out.push(c);
+    else { const m = map.get(str[i]); out.push(...(m || [0x3F])); }
   }
   return new Uint8Array(out);
 }
-
-const STORAGE_KEY = 'road_boundary_section_state_v150';
-const LEGACY_STORAGE_KEYS = [
-  'road_boundary_section_state_v149',
-  'road_boundary_section_state_v148',
-  'road_boundary_section_state_v147',
-  'road_boundary_section_state_v146',
-  'road_boundary_section_state_v145',
-  'road_boundary_section_state_v144',
-  'road_boundary_section_state_v143',
-  'road_boundary_section_state_v142',
-  'road_boundary_section_state_v132',
-  'road_boundary_section_state_v131',
-  'road_boundary_section_state_v130'
-];
-const MAX_ABS_DIM = 100000;
-const MAX_SLOPE_BU = 10000;
-const MAX_NUM_INPUT_LEN = 12;
-const DEFAULT_STRUCTURES = ['AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B', 'CB', '擁壁', '間知BL', '法面', '土', '張コン', 'コンクリート', 'AS舗装', '地先境界B'];
-const FIXED_CAD_COLORS = {
-  surface: { aci: 7 }, dimH: { aci: 4 }, dimV: { aci: 4 },
-  text: { aci: 8 }, boundary: { aci: 1 }
-};
-const DEFAULT_LAYER_LABELS = {
-  surface: '断面折れ線(二重含)', dimH: '水平寸法', dimV: '垂直寸法', text: '構造物名・引出破線'
-};
+function triggerBlobDownload(data, fname, mime) {
+  const url = URL.createObjectURL(new Blob([data], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url; a.download = fname; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
 
 let storageStatus = { warnMsg: '', saveFailed: false };
-
 function showStorageWarn(msg) {
   storageStatus.warnMsg = msg || '';
-  const el = document.getElementById('storageWarn');
-  const txt = document.getElementById('storageWarnText');
-  if (!el || !txt) return;
-  txt.textContent = storageStatus.warnMsg;
-  el.classList.toggle('open', !!storageStatus.warnMsg);
+  const el = $('storageWarn'), txt = $('storageWarnText');
+  if (el && txt) { txt.textContent = storageStatus.warnMsg; el.classList.toggle('open', !!storageStatus.warnMsg); }
 }
-function dismissStorageWarn() {
-  storageStatus.warnMsg = '';
-  const el = document.getElementById('storageWarn');
-  if (el) el.classList.remove('open');
-}
+const dismissStorageWarn = () => showStorageWarn('');
 
-function normalizeAsciiNumStr(raw) {
-  return String(raw ?? '')
-    .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-    .replace(/．/g, '.')
-    .replace(/＋/g, '+')
-    .replace(/[－−―]/g, '-')
-    .replace(/[Ｌｌ]/g, 'L')
-    .replace(/\u3000/g, ' ')
-    .trim();
-}
-function isValidUnsignedNumStr(s) { return /^(?:\d+\.?\d*|\.\d+)$/.test(s); }
-function isValidSignedNumStr(s) { return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s); }
-
-function round3(val) {
-  const n = Number(val);
-  if (!Number.isFinite(n)) return 0;
-  const s = Math.abs(n);
-  if (s === 0) return 0;
-  let rounded;
-  const str = String(s);
-  if (s < 1e12 && !/[eE]/.test(str)) {
-    rounded = Math.round(Number(`${str}e+3`)) / 1000;
-  } else {
-    rounded = Math.round((s + Number.EPSILON * Math.max(1, s)) * 1000) / 1000;
-  }
-  if (!Number.isFinite(rounded) || rounded === 0) return 0;
-  return n < 0 ? -rounded : rounded;
-}
-function toMmInt(val) { return Math.round(round3(Math.max(0, Number(val) || 0)) * 1000); }
-
-function createDefaultState() {
-  return {
-    projectName: '', activeSectionIdx: 0, activeSide: 'road', flipped: false,
-    recentStructures: [...DEFAULT_STRUCTURES],
-    options: { textHeight: 0.12, minVertDim: 0.05, boundaryLine: true, sideLabels: true, encoding: 'sjis' },
-    sections: [{
-      name: '断面1',
-      road: [
-        { dx: 4.50, dyType: '-', dyVal: 0.09, type: 'AS車道', dualBranches: [] },
-        { dx: 0.30, dyType: '-', dyVal: 0.02, type: 'L型側溝', dualBranches: [] },
-        { dx: 0.15, dyType: '+', dyVal: 0.15, type: 'L型側溝', dualBranches: [] },
-        { dx: 1.80, dyType: '+', dyVal: 0.03, type: 'AS歩道', dualBranches: [] },
-        { dx: 0, dyType: '+', dyVal: 0.12, type: '地先境界B', dualBranches: [] },
-        { dx: 0.12, dyType: 'L', dyVal: 0, type: 'ブロック天端', dualBranches: [] },
-        { dx: 0.80, dyType: 'L', dyVal: 0, type: '以下土', dualBranches: [] }
-      ],
-      private: [
-        { dx: 0.10, dyType: 'L', dyVal: 0, type: 'U字溝', dualBranches: [] },
-        { dx: 0, dyType: '-', dyVal: 0.35, type: 'U字溝', dualBranches: [] },
-        { dx: 0.30, dyType: 'L', dyVal: 0, type: 'U字溝', dualBranches: [] },
-        { dx: 0, dyType: '+', dyVal: 0.35, type: 'U字溝', dualBranches: [] },
-        { dx: 0.10, dyType: 'L', dyVal: 0, type: 'U字溝天端', dualBranches: [] },
-        { dx: 0.45, dyType: '+', dyVal: 1.25, type: '擁壁', hypNote: '斜辺1.33', dualBranches: [] },
-        { dx: 0.25, dyType: 'L', dyVal: 0, type: '擁壁天端', dualBranches: [] },
-        { dx: 0, dyType: '+', dyVal: 0.20, type: 'フェンス基礎', dualBranches: [] },
-        { dx: 1.50, dyType: 'L', dyVal: 0, type: '張コン', dualBranches: [] }
-      ]
-    }],
-    layers: [
-      { key: 'surface', enabled: true, name: 'DANMEN_LINE', label: DEFAULT_LAYER_LABELS.surface },
-      { key: 'dimH', enabled: true, name: 'SUNPOU_H', label: DEFAULT_LAYER_LABELS.dimH },
-      { key: 'dimV', enabled: true, name: 'SUNPOU_V', label: DEFAULT_LAYER_LABELS.dimV },
-      { key: 'text', enabled: true, name: 'MOJI_NAME', label: DEFAULT_LAYER_LABELS.text }
+const createDefaultLayers = () => [
+  ['surface','DANMEN_LINE'],['dimH','SUNPOU_H'],['dimV','SUNPOU_V'],['text','MOJI_NAME']
+].map(([key, name]) => ({ key, enabled: true, name, label: DEFAULT_LAYER_LABELS[key] }));
+const createDefaultOptions = () => ({ textHeight: 0.12, minVertDim: 0.05, boundaryLine: true, sideLabels: true, encoding: 'sjis' });
+const mkSeg = (dx, dyType, dyVal, type, hypNote) => {
+  const s = { dx, dyType, dyVal, type, dualBranches: [] };
+  if (hypNote) s.hypNote = hypNote;
+  return s;
+};
+const createDefaultState = () => ({
+  projectName: '', activeSectionIdx: 0, activeSide: 'road', flipped: false,
+  recentStructures: [...DEFAULT_STRUCTURES],
+  options: createDefaultOptions(),
+  sections: [{
+    name: '断面1',
+    road: [
+      mkSeg(4.50,'-',0.09,'AS車道'), mkSeg(0.30,'-',0.02,'L型側溝'), mkSeg(0.15,'+',0.15,'L型側溝'),
+      mkSeg(1.80,'+',0.03,'AS歩道'), mkSeg(0,'+',0.12,'地先境界B'), mkSeg(0.12,'L',0,'ブロック天端'), mkSeg(0.80,'L',0,'以下土')
+    ],
+    private: [
+      mkSeg(0.10,'L',0,'U字溝'), mkSeg(0,'-',0.35,'U字溝'), mkSeg(0.30,'L',0,'U字溝'), mkSeg(0,'+',0.35,'U字溝'),
+      mkSeg(0.10,'L',0,'U字溝天端'), mkSeg(0.45,'+',1.25,'擁壁','斜辺1.33'), mkSeg(0.25,'L',0,'擁壁天端'),
+      mkSeg(0,'+',0.20,'フェンス基礎'), mkSeg(1.50,'L',0,'張コン')
     ]
-  };
-}
+  }],
+  layers: createDefaultLayers()
+});
 
-function normalizeOptions(rawOpts, defOpts = createDefaultState().options) {
-  const src = (rawOpts && typeof rawOpts === 'object') ? rawOpts : {};
-  const rawTh = parseFloat(normalizeAsciiNumStr(src.textHeight));
-  const rawMinV = parseFloat(normalizeAsciiNumStr(src.minVertDim));
+function normalizeOptions(raw, def = createDefaultOptions()) {
+  const s = (raw && typeof raw === 'object') ? raw : {};
+  const th = parseFloat(normalizeAsciiNumStr(s.textHeight)), mv = parseFloat(normalizeAsciiNumStr(s.minVertDim));
   return {
-    textHeight: (Number.isFinite(rawTh) && rawTh > 0) ? Math.min(5.0, Math.max(0.03, round3(rawTh))) : defOpts.textHeight,
-    minVertDim: (Number.isFinite(rawMinV) && rawMinV >= 0) ? Math.min(100, round3(rawMinV)) : defOpts.minVertDim,
-    boundaryLine: typeof src.boundaryLine === 'boolean' ? src.boundaryLine : defOpts.boundaryLine,
-    sideLabels: src.sideLabels !== false,
-    encoding: src.encoding === 'utf8' ? 'utf8' : 'sjis'
+    textHeight: (Number.isFinite(th) && th > 0) ? Math.min(5, Math.max(0.03, round3(th))) : def.textHeight,
+    minVertDim: (Number.isFinite(mv) && mv >= 0) ? Math.min(100, round3(mv)) : def.minVertDim,
+    boundaryLine: typeof s.boundaryLine === 'boolean' ? s.boundaryLine : def.boundaryLine,
+    sideLabels: s.sideLabels !== false,
+    encoding: s.encoding === 'utf8' ? 'utf8' : 'sjis'
   };
 }
-
-function normalizeLayers(rawLayers, defLayers = createDefaultState().layers) {
-  const byKey = new Map();
-  if (Array.isArray(rawLayers)) {
-    rawLayers.forEach(ly => {
-      if (ly && typeof ly === 'object' && typeof ly.key === 'string' && DEFAULT_LAYER_LABELS[ly.key] && !byKey.has(ly.key)) {
-        byKey.set(ly.key, ly);
-      }
-    });
-  }
-  return defLayers.map(dl => {
-    const src = byKey.get(dl.key);
-    if (!src) return { ...dl };
-    const nm = (typeof src.name === 'string' ? src.name.trim() : '').slice(0, 80);
-    return {
-      key: dl.key,
-      enabled: src.enabled !== false,
-      name: nm || dl.name,
-      label: DEFAULT_LAYER_LABELS[dl.key]
-    };
+function normalizeLayers(raw, def = createDefaultLayers()) {
+  const map = new Map();
+  if (Array.isArray(raw)) raw.forEach(ly => {
+    if (ly && typeof ly === 'object' && DEFAULT_LAYER_LABELS[ly.key] && !map.has(ly.key)) map.set(ly.key, ly);
+  });
+  return def.map(dl => {
+    const s = map.get(dl.key);
+    if (!s) return { ...dl };
+    return { key: dl.key, enabled: s.enabled !== false, name: (typeof s.name === 'string' ? s.name.trim() : '').slice(0, 80) || dl.name, label: DEFAULT_LAYER_LABELS[dl.key] };
   });
 }
-
+function parseBoundedNum(raw, signed) {
+  const s = typeof raw === 'string' ? normalizeAsciiNumStr(raw) : raw;
+  if (s === null || s === undefined || s === '' || (typeof s === 'string' && !(signed ? isValidSignedNumStr(s) : isValidUnsignedNumStr(s)))) return null;
+  const n = Number(s);
+  return (Number.isFinite(n) && (signed || n >= 0) && Math.abs(n) <= MAX_ABS_DIM) ? round3(n) : null;
+}
 function normalizeSegment(raw, allowDual = true, stats = null) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    if (stats) stats.droppedSegs++;
-    return null;
-  }
-  const dxRaw = typeof raw.dx === 'string' ? normalizeAsciiNumStr(raw.dx) : raw.dx;
-  if (dxRaw === null || dxRaw === undefined || dxRaw === '' || (typeof dxRaw === 'string' && !isValidUnsignedNumStr(dxRaw))) {
-    if (stats) stats.droppedSegs++;
-    return null;
-  }
-  const numDx = Number(dxRaw);
-  if (!Number.isFinite(numDx) || numDx < 0 || numDx > MAX_ABS_DIM) {
-    if (stats) stats.droppedSegs++;
-    return null;
-  }
-  const dx = round3(numDx);
-
-  let dyType = 'L';
-  if (raw.dyType === '+' || raw.dyType === '-' || raw.dyType === 'L') dyType = raw.dyType;
-  let dyVal = 0;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { if (stats) stats.droppedSegs++; return null; }
+  const dx = parseBoundedNum(raw.dx, false);
+  if (dx === null) { if (stats) stats.droppedSegs++; return null; }
+  let dyType = (raw.dyType === '+' || raw.dyType === '-' || raw.dyType === 'L') ? raw.dyType : 'L', dyVal = 0;
   if (dyType !== 'L') {
-    const dyRaw = typeof raw.dyVal === 'string' ? normalizeAsciiNumStr(raw.dyVal) : raw.dyVal;
-    if (dyRaw !== null && dyRaw !== undefined && dyRaw !== '' && !(typeof dyRaw === 'string' && !isValidUnsignedNumStr(dyRaw))) {
-      const numDy = Number(dyRaw);
-      if (Number.isFinite(numDy) && numDy >= 0 && numDy <= MAX_ABS_DIM) {
-        dyVal = round3(numDy);
-      }
-    }
-    if (dyVal === 0) dyType = 'L';
+    const dv = parseBoundedNum(raw.dyVal, false);
+    if (dv !== null) dyVal = dv;
+    if (!dyVal) dyType = 'L';
   }
-  const type = (typeof raw.type === 'string' ? raw.type : '').trim().slice(0, 80) || '構造物';
-  const out = { dx, dyType, dyVal, type };
-  if (typeof raw.hypNote === 'string' && raw.hypNote.trim()) {
-    out.hypNote = raw.hypNote.trim().slice(0, 120);
-  }
-  if (allowDual) {
-    out.dualBranches = Array.isArray(raw.dualBranches)
-      ? raw.dualBranches.map(d => normalizeSegment(d, false, stats)).filter(Boolean)
-      : [];
-  }
+  const out = { dx, dyType, dyVal, type: (typeof raw.type === 'string' ? raw.type : '').trim().slice(0, 80) || '構造物' };
+  if (typeof raw.hypNote === 'string' && raw.hypNote.trim()) out.hypNote = raw.hypNote.trim().slice(0, 120);
+  if (allowDual) out.dualBranches = Array.isArray(raw.dualBranches) ? raw.dualBranches.map(d => normalizeSegment(d, false, stats)).filter(Boolean) : [];
   return out;
 }
-
 function normalizeLoadedData(p, def, stats = null) {
-  if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.sections) || p.sections.length === 0) return null;
-  const sections = p.sections
-    .filter(s => s && typeof s === 'object' && !Array.isArray(s))
-    .map((s, idx) => ({
-      name: (typeof s.name === 'string' && s.name.trim()) ? s.name.trim().slice(0, 60) : `断面${idx + 1}`,
-      road: Array.isArray(s.road) ? s.road.map(seg => normalizeSegment(seg, true, stats)).filter(Boolean) : [],
-      private: Array.isArray(s.private) ? s.private.map(seg => normalizeSegment(seg, true, stats)).filter(Boolean) : []
-    }));
-  if (sections.length === 0) return null;
+  if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.sections) || !p.sections.length) return null;
+  const sections = p.sections.filter(s => s && typeof s === 'object' && !Array.isArray(s)).map((s, i) => ({
+    name: (typeof s.name === 'string' && s.name.trim()) ? s.name.trim().slice(0, 60) : `断面${i + 1}`,
+    road: Array.isArray(s.road) ? s.road.map(seg => normalizeSegment(seg, true, stats)).filter(Boolean) : [],
+    private: Array.isArray(s.private) ? s.private.map(seg => normalizeSegment(seg, true, stats)).filter(Boolean) : []
+  }));
+  if (!sections.length) return null;
   let recent = [...def.recentStructures];
   if (Array.isArray(p.recentStructures)) {
-    const cleaned = [];
-    for (const item of p.recentStructures) {
-      if (typeof item !== 'string') continue;
-      const t = item.trim().slice(0, 80);
-      if (t && !cleaned.includes(t)) cleaned.push(t);
-    }
-    if (cleaned.length > 0) {
-      recent = cleaned.slice(0, 18);
-      if (recent.length < 15) {
-        for (const st of def.recentStructures) {
-          if (recent.length >= 15) break;
-          if (!recent.includes(st)) recent.push(st);
-        }
-      }
+    const cl = [...new Set(p.recentStructures.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 80)).filter(Boolean))];
+    if (cl.length) {
+      recent = cl.slice(0, 18);
+      for (const st of def.recentStructures) { if (recent.length >= 15) break; if (!recent.includes(st)) recent.push(st); }
     }
   }
-  const rawIdx = Number(p.activeSectionIdx);
-  const safeIdx = Number.isFinite(rawIdx) ? Math.max(0, Math.min(Math.trunc(rawIdx), sections.length - 1)) : 0;
+  const rIdx = Number(p.activeSectionIdx);
   return {
     projectName: typeof p.projectName === 'string' ? p.projectName.slice(0, 120) : '',
-    activeSectionIdx: safeIdx,
+    activeSectionIdx: Number.isFinite(rIdx) ? Math.max(0, Math.min(Math.trunc(rIdx), sections.length - 1)) : 0,
     activeSide: p.activeSide === 'private' ? 'private' : 'road',
     flipped: !!p.flipped,
     recentStructures: recent,
@@ -623,136 +424,90 @@ function normalizeLoadedData(p, def, stats = null) {
   };
 }
 
-let state = (function loadSavedState() {
-  const def = createDefaultState();
-  const keys = [STORAGE_KEY, ...LEGACY_STORAGE_KEYS];
-  const corrupted = [];
+let state = (() => {
+  const def = createDefaultState(), keys = [STORAGE_KEY, ...LEGACY_STORAGE_KEYS], corrupted = [];
+  const backup = item => { try { localStorage.setItem(`${item.key}_corrupt_backup`, item.raw); } catch (e) {} };
   for (const key of keys) {
     let raw = null;
-    try {
-      raw = localStorage.getItem(key);
-    } catch (e) {
-      storageStatus.warnMsg = '端末の保存領域（localStorage）にアクセスできません。JSON「保存」で退避してください。';
-      return def;
-    }
+    try { raw = localStorage.getItem(key); }
+    catch (e) { storageStatus.warnMsg = '端末の保存領域（localStorage）にアクセスできません。JSON「保存」で退避してください。'; return def; }
     if (!raw) continue;
     try {
-      const parsed = JSON.parse(raw);
-      const stats = { droppedSegs: 0 };
-      const normalized = normalizeLoadedData(parsed, def, stats);
-      if (normalized) {
-        if (corrupted.length > 0) {
-          const bk = corrupted[0];
-          try { localStorage.setItem(`${bk.key}_corrupt_backup`, bk.raw); } catch (e) {}
-          const oldTag = key.replace('road_boundary_section_state_', '');
-          const badTag = bk.key.replace('road_boundary_section_state_', '');
-          storageStatus.warnMsg = `保存データ(${badTag})が破損していたため、旧データ(${oldTag})から復旧しました。`;
+      const stats = { droppedSegs: 0 }, norm = normalizeLoadedData(JSON.parse(raw), def, stats);
+      if (norm) {
+        if (corrupted.length) {
+          backup(corrupted[0]);
+          storageStatus.warnMsg = `保存データ(${corrupted[0].key.replace('road_boundary_section_state_','')})が破損していたため、旧データ(${key.replace('road_boundary_section_state_','')})から復旧しました。`;
         } else if (stats.droppedSegs > 0) {
-          try { localStorage.setItem(`${key}_corrupt_backup`, raw); } catch (e) {}
+          backup({ key, raw });
           storageStatus.warnMsg = `保存データ内の不正な区間 ${stats.droppedSegs} 件を除外して読み込みました（元データは退避済）。`;
         }
-        return normalized;
+        return norm;
       }
       corrupted.push({ key, raw });
-    } catch (e) {
-      corrupted.push({ key, raw });
-    }
+    } catch (e) { corrupted.push({ key, raw }); }
   }
-  if (corrupted.length > 0) {
-    const bk = corrupted[0];
-    try { localStorage.setItem(`${bk.key}_corrupt_backup`, bk.raw); } catch (e) {}
-    storageStatus.warnMsg = '保存データの破損を検出したため初期データで起動しました（破損生データは退避済）。';
-  }
+  if (corrupted.length) { backup(corrupted[0]); storageStatus.warnMsg = '保存データの破損を検出したため初期データで起動しました（破損生データは退避済）。'; }
   return def;
 })();
 
-const MAX_UNDO = 30;
 let undoStack = [];
 function pushUndoSnapshot() {
   try {
     const snap = JSON.stringify({ projectName: state.projectName, activeSectionIdx: state.activeSectionIdx, activeSide: state.activeSide, flipped: state.flipped, sections: state.sections });
-    if (undoStack.length > 0 && undoStack[undoStack.length - 1] === snap) return;
+    if (undoStack[undoStack.length - 1] === snap) return;
     undoStack.push(snap);
     if (undoStack.length > MAX_UNDO) undoStack.shift();
   } catch (e) {}
 }
 function undoAction() {
-  if (undoStack.length === 0) return;
+  if (!undoStack.length) return;
   try {
     const snap = JSON.parse(undoStack.pop());
-    if (!snap || typeof snap !== 'object' || !Array.isArray(snap.sections) || snap.sections.length === 0) {
-      updateUndoButton();
-      return;
-    }
-    const normalized = normalizeLoadedData({
-      projectName: snap.projectName,
-      activeSectionIdx: snap.activeSectionIdx,
-      activeSide: snap.activeSide,
-      flipped: snap.flipped,
-      sections: snap.sections,
-      recentStructures: state.recentStructures,
-      options: state.options,
-      layers: state.layers
-    }, createDefaultState());
-    if (!normalized) { updateUndoButton(); return; }
-    state.projectName = normalized.projectName;
-    state.activeSectionIdx = Math.max(0, Math.min(normalized.activeSectionIdx, normalized.sections.length - 1));
-    state.activeSide = normalized.activeSide;
-    state.flipped = normalized.flipped;
-    state.sections = normalized.sections;
-    applyOptionsToUI(); cancelEdit(); resetViewAuto(); renderAll();
+    const norm = normalizeLoadedData({ ...snap, recentStructures: state.recentStructures, options: state.options, layers: state.layers }, createDefaultState());
+    if (!norm) { updateUndoButton(); return; }
+    Object.assign(state, { projectName: norm.projectName, activeSectionIdx: norm.activeSectionIdx, activeSide: norm.activeSide, flipped: norm.flipped, sections: norm.sections });
+    applyOptionsToUI(); cancelEdit(true); renderAll(formState.dockOpen ? 'auto' : 'fit');
   } catch (e) { updateUndoButton(); }
 }
 function updateUndoButton() {
-  const btn = document.getElementById('undoBtn');
-  if (btn) { btn.disabled = undoStack.length === 0; btn.textContent = undoStack.length > 0 ? `↩戻す(${undoStack.length})` : '↩戻す'; }
+  const b = $('undoBtn');
+  if (b) { b.disabled = !undoStack.length; b.textContent = undoStack.length ? `↩戻す(${undoStack.length})` : '↩戻す'; }
 }
 function saveStateToLocal() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    if (storageStatus.saveFailed) {
-      storageStatus.saveFailed = false;
-      showStorageWarn('');
-    }
+    if (storageStatus.saveFailed) { storageStatus.saveFailed = false; showStorageWarn(''); }
   } catch (e) {
     storageStatus.saveFailed = true;
     showStorageWarn('自動保存に失敗しました（容量上限または保存不可環境）。「保存」でJSON退避してください。');
   }
 }
-function sanitizeFileBaseName(raw) { return String(raw || '').trim().replace(/[\\\/:*?"<>|]/g, '_'); }
-function getDefaultExportFileName() {
-  const proj = sanitizeFileBaseName(state.projectName);
-  return proj ? `${proj}_道路境界断面図.dxf` : '道路境界断面図.dxf';
-}
+
+const getDefaultExportFileName = () => { const p = sanitizeFileBaseName(state.projectName); return p ? `${p}_道路境界断面図.dxf` : '道路境界断面図.dxf'; };
 function onProjectNameChange(val) {
-  state.projectName = val;
-  const el = document.getElementById('exportFileName');
-  if (el) el.value = getDefaultExportFileName();
+  state.projectName = String(val || '').slice(0, 120);
+  const el = $('exportFileName'); if (el) el.value = getDefaultExportFileName();
   saveStateToLocal();
 }
 function applyOptionsToUI() {
   if (!state.options) return;
   state.options = normalizeOptions(state.options);
-  document.getElementById('projectNameInput').value = state.projectName || '';
-  document.getElementById('exportFileName').value = getDefaultExportFileName();
-  document.getElementById('dxfTextHeight').value = state.options.textHeight;
-  document.getElementById('optMinVertDim').value = state.options.minVertDim;
-  document.getElementById('optBoundaryLine').checked = state.options.boundaryLine;
-  document.getElementById('optSideLabels').checked = state.options.sideLabels !== false;
-  const encSel = document.getElementById('exportEncoding');
-  encSel.disabled = false;
-  encSel.value = state.options.encoding === 'utf8' ? 'utf8' : 'sjis';
+  $('projectNameInput').value = state.projectName || '';
+  $('exportFileName').value = getDefaultExportFileName();
+  $('dxfTextHeight').value = state.options.textHeight;
+  $('optMinVertDim').value = state.options.minVertDim;
+  $('optBoundaryLine').checked = state.options.boundaryLine;
+  $('optSideLabels').checked = state.options.sideLabels !== false;
+  const enc = $('exportEncoding'); enc.disabled = false; enc.value = state.options.encoding === 'utf8' ? 'utf8' : 'sjis';
 }
 function syncOptionsFromUI() {
   state.options = normalizeOptions({
-    textHeight: document.getElementById('dxfTextHeight').value,
-    minVertDim: document.getElementById('optMinVertDim').value,
-    boundaryLine: document.getElementById('optBoundaryLine').checked,
-    sideLabels: document.getElementById('optSideLabels').checked,
-    encoding: document.getElementById('exportEncoding').value
+    textHeight: $('dxfTextHeight').value, minVertDim: $('optMinVertDim').value,
+    boundaryLine: $('optBoundaryLine').checked, sideLabels: $('optSideLabels').checked, encoding: $('exportEncoding').value
   });
-  document.getElementById('dxfTextHeight').value = state.options.textHeight;
-  document.getElementById('optMinVertDim').value = state.options.minVertDim;
+  $('dxfTextHeight').value = state.options.textHeight;
+  $('optMinVertDim').value = state.options.minVertDim;
   saveStateToLocal();
 }
 
@@ -762,246 +517,200 @@ let formState = {
   editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null
 };
 let viewTransform = { scale: 1, tx: 0, ty: 0, effH: 0.12, initialized: false, mode: 'fit' };
+let previewRaf = 0, fitRaf = 0;
 
+function resetForm(ov = {}, clearDims = false) {
+  Object.assign(formState, {
+    chipsOpen: false, hypHint: '', editingIdx: null, insertAfterIdx: null,
+    dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, overwritePending: true
+  }, clearDims ? { dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '' } : null, ov);
+  if (!('focus' in ov)) formState.focus = formState.calcMode === 'hyp' ? 'hypL' : 'dx';
+}
+function schedulePreview() {
+  if (previewRaf) return;
+  previewRaf = requestAnimationFrame(() => { previewRaf = 0; renderPreview(); });
+}
+function scheduleFit(mode = formState.dockOpen ? 'auto' : 'fit') {
+  if (fitRaf) cancelAnimationFrame(fitRaf);
+  if (previewRaf) { cancelAnimationFrame(previewRaf); previewRaf = 0; }
+  viewTransform.mode = mode; viewTransform.initialized = false;
+  fitRaf = requestAnimationFrame(() => { fitRaf = 0; renderPreview(); });
+}
+function clearPendingFrames() {
+  if (fitRaf) { cancelAnimationFrame(fitRaf); fitRaf = 0; }
+  if (previewRaf) { cancelAnimationFrame(previewRaf); previewRaf = 0; }
+}
+const resetViewFit = () => { clearPendingFrames(); viewTransform.mode = 'fit'; viewTransform.initialized = false; renderPreview(); };
+const resetViewAuto = () => { viewTransform.mode = formState.dockOpen ? 'auto' : 'fit'; viewTransform.initialized = false; };
+
+function finalizeHyp(rawDx, rawDy, sign, note, prefix) {
+  const dx = round3(rawDx), dyVal = round3(rawDy);
+  if (!Number.isFinite(dx) || !Number.isFinite(dyVal)) return { valid: false, msg: 'エラー: 算出値が無効です' };
+  const dyType = dyVal ? sign : 'L';
+  if (!dx && !dyVal) return { valid: false, msg: 'エラー: 水平0・高低差0（ゼロ長区間）になるため登録できません' };
+  return { valid: true, dx, dyType, dyVal, hypNote: note, msg: `${prefix} → 水平: ${fmtDimVal(dx)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + fmtDimVal(dyVal) + 'm'}` };
+}
 function computeHypotenuseResult() {
   const rawL = normalizeAsciiNumStr(formState.hypLStr);
   if (!isValidUnsignedNumStr(rawL)) return { valid: false, msg: '斜辺長Lを入力してください' };
   const L = parseFloat(rawL);
   if (!Number.isFinite(L) || L <= 0) return { valid: false, msg: '斜辺長Lは0より大きい数値で入力してください' };
   if (L > MAX_ABS_DIM) return { valid: false, msg: `エラー: 斜辺長Lが上限(${MAX_ABS_DIM}m)を超えています` };
-
-  const rawSub = normalizeAsciiNumStr(formState.hypSubStr).toUpperCase();
-  if (rawSub === '' || rawSub === '+' || rawSub === '-') {
-    if (formState.hypSubType === 'dy') return { valid: false, msg: '高低差(±)を入力してください' };
-    if (formState.hypSubType === 'dx') return { valid: false, msg: '水平距離を入力してください' };
-    return { valid: false, msg: '法勾配(〇分)を入力してください（例: 3 / -5）' };
-  }
-  if (formState.hypSubType === 'dy') {
-    let dyType = '+', rawDyVal = 0;
-    if (rawSub === 'L') { dyType = 'L'; rawDyVal = 0; }
-    else {
-      if (!isValidSignedNumStr(rawSub)) return { valid: false, msg: '高低差の数値が不正です' };
-      dyType = rawSub.startsWith('-') ? '-' : '+';
-      rawDyVal = Math.abs(parseFloat(rawSub.replace(/^[+-]/, '')));
+  const sub = normalizeAsciiNumStr(formState.hypSubStr).toUpperCase(), st = formState.hypSubType;
+  if (sub === '' || sub === '+' || sub === '-') return { valid: false, msg: st === 'dy' ? '高低差(±)を入力してください' : st === 'dx' ? '水平距離を入力してください' : '法勾配(〇分)を入力してください（例: 3 / -5）' };
+  if (st === 'dy') {
+    let sgn = '+', d = 0;
+    if (sub !== 'L') {
+      if (!isValidSignedNumStr(sub)) return { valid: false, msg: '高低差の数値が不正です' };
+      sgn = sub.startsWith('-') ? '-' : '+'; d = Math.abs(parseFloat(sub.replace(/^[+-]/, '')));
     }
-    if (!Number.isFinite(rawDyVal)) return { valid: false, msg: '高低差の数値が不正です' };
-    if (rawDyVal > L + 1e-9) return { valid: false, msg: `エラー: 高低差(${fmtNum(rawDyVal)}m)が斜辺L(${fmtNum(L)}m)を超えています` };
-    const rawDx = Math.sqrt(Math.max(0, L * L - rawDyVal * rawDyVal));
-    const dx = round3(rawDx), dyVal = round3(rawDyVal);
-    if (!Number.isFinite(dx) || !Number.isFinite(dyVal)) return { valid: false, msg: 'エラー: 算出値が無効です' };
-    if (dyVal === 0) dyType = 'L';
-    if (dx === 0 && dyVal === 0) return { valid: false, msg: 'エラー: 水平0・高低差0（ゼロ長区間）になるため登録できません' };
-    return { valid: true, dx, dyType, dyVal, hypNote: `斜辺${fmtNum(L)}/高${dyType === 'L' ? 'L' : dyType + fmtNum(dyVal)}`, msg: `自動算出 → 水平: ${fmtDimVal(dx)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + fmtDimVal(dyVal) + 'm'}` };
-  } else if (formState.hypSubType === 'dx') {
-    if (rawSub === 'L' || !isValidSignedNumStr(rawSub)) return { valid: false, msg: '水平距離の数値が不正です' };
-    const sign = rawSub.startsWith('-') ? '-' : '+';
-    const rawDx = Math.abs(parseFloat(rawSub.replace(/^[+-]/, '')));
-    if (!Number.isFinite(rawDx)) return { valid: false, msg: '水平距離の数値が不正です' };
-    if (rawDx > L + 1e-9) return { valid: false, msg: `エラー: 水平(${fmtNum(rawDx)}m)が斜辺L(${fmtNum(L)}m)を超えています` };
-    const rawDy = Math.sqrt(Math.max(0, L * L - rawDx * rawDx));
-    const dx = round3(rawDx), dyVal = round3(rawDy);
-    if (!Number.isFinite(dx) || !Number.isFinite(dyVal)) return { valid: false, msg: 'エラー: 算出値が無効です' };
-    const dyType = dyVal === 0 ? 'L' : sign;
-    if (dx === 0 && dyVal === 0) return { valid: false, msg: 'エラー: 水平0・高低差0（ゼロ長区間）になるため登録できません' };
-    return { valid: true, dx, dyType, dyVal, hypNote: `斜辺${fmtNum(L)}/水${fmtNum(dx)}`, msg: `自動算出 → 水平: ${fmtDimVal(dx)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + fmtDimVal(dyVal) + 'm'}` };
-  } else {
-    if (rawSub === 'L') return { valid: false, msg: '法勾配(〇分)には数値を入力してください' };
-    if (!isValidSignedNumStr(rawSub)) return { valid: false, msg: '法勾配(〇分)の数値が不正です' };
-    const sign = rawSub.startsWith('-') ? '-' : '+';
-    const bu = Math.abs(parseFloat(rawSub.replace(/^[+-]/, '')));
-    if (!Number.isFinite(bu) || bu > MAX_SLOPE_BU) return { valid: false, msg: `エラー: 法勾配は${MAX_SLOPE_BU}分以下で入力してください` };
-    const ratio = bu / 10.0;
-    const denom = Math.sqrt(1 + ratio * ratio);
-    if (!Number.isFinite(denom) || denom <= 0) return { valid: false, msg: 'エラー: 法勾配の計算が範囲外です' };
-    const rawDy = L / denom;
-    const dx = round3(rawDy * ratio), dyVal = round3(rawDy);
-    if (!Number.isFinite(dx) || !Number.isFinite(dyVal)) return { valid: false, msg: 'エラー: 算出値が無効です' };
-    const dyType = dyVal === 0 ? 'L' : sign;
-    if (dx === 0 && dyVal === 0) return { valid: false, msg: 'エラー: 水平0・高低差0（ゼロ長区間）になるため登録できません' };
-    return { valid: true, dx, dyType, dyVal, hypNote: `斜辺${fmtNum(L)}/${sign === '-' ? '-' : ''}${fmtNum(bu)}分`, msg: `${fmtNum(bu)}分法勾配 → 水平: ${fmtDimVal(dx)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + fmtDimVal(dyVal) + 'm'}` };
+    if (!Number.isFinite(d)) return { valid: false, msg: '高低差の数値が不正です' };
+    if (d > L + 1e-9) return { valid: false, msg: `エラー: 高低差(${fmtNum(d)}m)が斜辺L(${fmtNum(L)}m)を超えています` };
+    const dyR = round3(d);
+    return finalizeHyp(Math.sqrt(Math.max(0, L * L - d * d)), d, sgn, `斜辺${fmtNum(L)}/高${dyR ? sgn + fmtNum(dyR) : 'L'}`, '自動算出');
   }
-}
-
-function formatLabelText(raw, isSub = false) { const t = String(raw || '').trim(); return t ? (isSub ? `(${t})` : t) : ''; }
-function estimateTextWidth(str, unitH) { let u = 0; for (let i = 0; i < str.length; i++) u += str.charCodeAt(i) <= 0x7F ? 0.62 : 1.05; return u * unitH; }
-function getSignedDy(seg) {
-  if (!seg || seg.dyType === 'L') return 0;
-  const v = round3(Math.abs(Number(seg.dyVal) || 0));
-  if (!Number.isFinite(v) || v === 0) return 0;
-  return seg.dyType === '+' ? v : (seg.dyType === '-' ? -v : 0);
-}
-function fmtNum(n) {
-  const r = round3(Math.abs(n));
-  if (r === 0) return '0';
-  return r.toFixed(3).replace(/\.?0+$/, '');
-}
-function fmtDimVal(n, isSub = false) {
-  const r = round3(Math.abs(n));
-  const b = r.toFixed(3).replace(/0$/, '');
-  return isSub ? `(${b})` : b;
+  if (st === 'dx') {
+    if (sub === 'L' || !isValidSignedNumStr(sub)) return { valid: false, msg: '水平距離の数値が不正です' };
+    const sgn = sub.startsWith('-') ? '-' : '+', d = Math.abs(parseFloat(sub.replace(/^[+-]/, '')));
+    if (!Number.isFinite(d)) return { valid: false, msg: '水平距離の数値が不正です' };
+    if (d > L + 1e-9) return { valid: false, msg: `エラー: 水平(${fmtNum(d)}m)が斜辺L(${fmtNum(L)}m)を超えています` };
+    return finalizeHyp(d, Math.sqrt(Math.max(0, L * L - d * d)), sgn, `斜辺${fmtNum(L)}/水${fmtNum(round3(d))}`, '自動算出');
+  }
+  if (sub === 'L') return { valid: false, msg: '法勾配(〇分)には数値を入力してください' };
+  if (!isValidSignedNumStr(sub)) return { valid: false, msg: '法勾配(〇分)の数値が不正です' };
+  const sgn = sub.startsWith('-') ? '-' : '+', bu = Math.abs(parseFloat(sub.replace(/^[+-]/, '')));
+  if (!Number.isFinite(bu) || bu > MAX_SLOPE_BU) return { valid: false, msg: `エラー: 法勾配は${MAX_SLOPE_BU}分以下で入力してください` };
+  const ratio = bu / 10, denom = Math.sqrt(1 + ratio * ratio);
+  if (!Number.isFinite(denom) || denom <= 0) return { valid: false, msg: 'エラー: 法勾配の計算が範囲外です' };
+  const dy = L / denom;
+  return finalizeHyp(dy * ratio, dy, sgn, `斜辺${fmtNum(L)}/${sgn === '-' ? '-' : ''}${fmtNum(bu)}分`, `${fmtNum(bu)}分法勾配`);
 }
 
 function getDraftSegmentIfValid() {
   if (!formState.dockOpen || formState.editingIdx !== null || formState.dualEditingIdx !== null) return null;
-  const type = (document.getElementById('inputType')?.value || '').trim() || '構造物';
+  const type = getTypeVal().trim() || '構造物';
   if (formState.calcMode === 'hyp') {
-    const res = computeHypotenuseResult();
-    if (!res.valid || (res.dx === 0 && res.dyVal === 0)) return null;
-    return { dx: res.dx, dyType: res.dyType, dyVal: res.dyVal, type, isDraft: true };
+    const r = computeHypotenuseResult();
+    return (!r.valid || (!r.dx && !r.dyVal)) ? null : { dx: r.dx, dyType: r.dyType, dyVal: r.dyVal, type, isDraft: true };
   }
-  const rawDx = normalizeAsciiNumStr(formState.dxStr);
-  const rawDy = normalizeAsciiNumStr(formState.dyStr || 'L').toUpperCase();
+  const rawDx = normalizeAsciiNumStr(formState.dxStr), rawDy = normalizeAsciiNumStr(formState.dyStr || 'L').toUpperCase();
   if (rawDx === '' && rawDy === 'L') return null;
-  const dx = rawDx === '' ? 0 : (isValidUnsignedNumStr(rawDx) ? round3(parseFloat(rawDx)) : NaN);
-  if (!Number.isFinite(dx) || dx < 0 || dx > MAX_ABS_DIM) return null;
+  const dx = rawDx === '' ? 0 : parseBoundedNum(rawDx, false);
+  if (dx === null) return null;
   let dyType = 'L', dyVal = 0;
   if (rawDy !== '' && rawDy !== 'L' && rawDy !== '+' && rawDy !== '-') {
-    if (!isValidSignedNumStr(rawDy)) return null;
-    dyType = rawDy.startsWith('-') ? '-' : '+';
-    dyVal = round3(Math.abs(parseFloat(rawDy.replace(/^[+-]/, ''))));
-    if (!Number.isFinite(dyVal) || dyVal > MAX_ABS_DIM) return null;
-    if (dyVal === 0) dyType = 'L';
+    const dv = parseBoundedNum(rawDy, true);
+    if (dv === null) return null;
+    dyType = rawDy.startsWith('-') ? '-' : '+'; dyVal = Math.abs(dv);
+    if (!dyVal) dyType = 'L';
   }
-  if (dx === 0 && dyVal === 0) return null;
-  return { dx, dyType, dyVal, type, isDraft: true };
+  return (!dx && !dyVal) ? null : { dx, dyType, dyVal, type, isDraft: true };
 }
 
 function computeSectionGeometry(section, flipped, includeDraft = false, effectiveTextH = null) {
   const txtH = effectiveTextH || state.options?.textHeight || 0.12;
-  const minVertDim = Number.isFinite(state.options?.minVertDim) ? Math.max(0, state.options.minVertDim) : 0.05;
+  const minV = Number.isFinite(state.options?.minVertDim) ? Math.max(0, state.options.minVertDim) : 0.05;
   const surfaceLines = [], subSurfaceLines = [], draftLines = [], highlightLines = [], dimH = [], dimV = [], labels = [], structDividers = [];
-  const sides = flipped ? [{ key: 'private', dirX: -1 }, { key: 'road', dirX: 1 }] : [{ key: 'road', dirX: -1 }, { key: 'private', dirX: 1 }];
-  let minX = 0, maxX = 0, minY = 0, maxY = 0;
-  const trackPt = (x, y) => { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; };
-  const draftSeg = includeDraft ? getDraftSegmentIfValid() : null;
-
-  let focusPt = null;
-  const addFocusRect = (x0, y0, x1, y1) => {
+  const sides = flipped ? [{ key:'private', dirX:-1 }, { key:'road', dirX:1 }] : [{ key:'road', dirX:-1 }, { key:'private', dirX:1 }];
+  let minX = 0, maxX = 0, minY = 0, maxY = 0, focusPt = null;
+  const track = (x, y) => { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; };
+  const addF = (x0, y0, x1, y1) => {
     const lx0 = Math.min(x0, x1), lx1 = Math.max(x0, x1), ly0 = Math.min(y0, y1), ly1 = Math.max(y0, y1);
-    if (!focusPt) focusPt = { minX: lx0, maxX: lx1, minY: ly0, maxY: ly1 };
+    if (!focusPt) focusPt = { minX:lx0, maxX:lx1, minY:ly0, maxY:ly1 };
     else { focusPt.minX = Math.min(focusPt.minX, lx0); focusPt.maxX = Math.max(focusPt.maxX, lx1); focusPt.minY = Math.min(focusPt.minY, ly0); focusPt.maxY = Math.max(focusPt.maxY, ly1); }
   };
-
-  const runs = [];
+  const draftSeg = includeDraft ? getDraftSegmentIfValid() : null, runs = [];
   for (const side of sides) {
-    const isActSide = includeDraft && side.key === state.activeSide;
-    let list = [...(section[side.key] || [])];
-    const isDraftMain = draftSeg && isActSide && formState.dualParentIdx === null;
-    if (isDraftMain) {
-      if (formState.insertAfterIdx !== null) list.splice(formState.insertAfterIdx + 1, 0, draftSeg);
-      else list.push(draftSeg);
-    }
-    let cx = 0, cy = 0;
-    const pts = [];
+    const isAct = includeDraft && side.key === state.activeSide;
+    const list = [...(section[side.key] || [])];
+    const isDraftMain = draftSeg && isAct && formState.dualParentIdx === null;
+    if (isDraftMain) { if (formState.insertAfterIdx !== null) list.splice(formState.insertAfterIdx + 1, 0, draftSeg); else list.push(draftSeg); }
+    let cx = 0, cy = 0; const pts = [];
     for (let i = 0; i < list.length; i++) {
-      const seg = list[i], sx = cx, sy = cy;
-      const dx = round3(Math.max(0, Number(seg.dx) || 0)), dy = getSignedDy(seg);
+      const seg = list[i], sx = cx, sy = cy, dx = round3(Math.max(0, Number(seg.dx) || 0)), dy = getSignedDy(seg);
       const nx = cx + side.dirX * dx, ny = cy + dy;
       const origIdx = (isDraftMain && formState.insertAfterIdx !== null && i > formState.insertAfterIdx) ? i - 1 : (seg.isDraft ? -1 : i);
-      pts.push({ seg, i, origIdx, x0: sx, y0: sy, x1: nx, y1: ny, dx, dy, dirX: side.dirX });
-      trackPt(nx, ny);
-
-      if (isActSide && formState.dualParentIdx === null) {
-        if (formState.editingIdx !== null && origIdx === formState.editingIdx) {
-          highlightLines.push({ x1: sx, y1: sy, x2: nx, y2: ny }); addFocusRect(sx, sy, nx, ny);
-        } else if (seg.isDraft) {
-          addFocusRect(sx, sy, nx, ny);
-        } else if (!draftSeg && formState.editingIdx === null) {
-          if (formState.insertAfterIdx !== null && origIdx === formState.insertAfterIdx) addFocusRect(nx, ny, nx, ny);
-          else if (formState.insertAfterIdx === null && i === list.length - 1) addFocusRect(sx, sy, nx, ny);
+      pts.push({ seg, i, origIdx, x0:sx, y0:sy, x1:nx, y1:ny, dx, dy, dirX:side.dirX }); track(nx, ny);
+      if (isAct && formState.dualParentIdx === null) {
+        if (formState.editingIdx !== null && origIdx === formState.editingIdx) { highlightLines.push({ x1:sx, y1:sy, x2:nx, y2:ny }); addF(sx, sy, nx, ny); }
+        else if (seg.isDraft) addF(sx, sy, nx, ny);
+        else if (!draftSeg && formState.editingIdx === null) {
+          if (formState.insertAfterIdx !== null && origIdx === formState.insertAfterIdx) addF(nx, ny, nx, ny);
+          else if (formState.insertAfterIdx === null && i === list.length - 1) addF(sx, sy, nx, ny);
         }
       }
-
       if (!seg.isDraft) {
-        const isDualParent = isActSide && formState.dualParentIdx === origIdx;
-        if (isDualParent) { highlightLines.push({ x1: sx, y1: sy, x2: nx, y2: ny }); addFocusRect(sx, sy, nx, ny); }
-        let dList = [...(seg.dualBranches || [])];
-        if (draftSeg && isDualParent) {
-          if (formState.dualInsertAfterIdx !== null) dList.splice(formState.dualInsertAfterIdx + 1, 0, draftSeg);
-          else dList.push(draftSeg);
-        }
-        if (dList.length > 0) {
-          let dcx = sx, dcy = sy;
-          const dPts = [];
+        const isDP = isAct && formState.dualParentIdx === origIdx;
+        if (isDP) { highlightLines.push({ x1:sx, y1:sy, x2:nx, y2:ny }); addF(sx, sy, nx, ny); }
+        const dList = [...(seg.dualBranches || [])];
+        if (draftSeg && isDP) { if (formState.dualInsertAfterIdx !== null) dList.splice(formState.dualInsertAfterIdx + 1, 0, draftSeg); else dList.push(draftSeg); }
+        if (dList.length) {
+          let dcx = sx, dcy = sy; const dPts = [];
           for (let j = 0; j < dList.length; j++) {
-            const dSeg = dList[j], ddx = round3(Math.max(0, Number(dSeg.dx) || 0)), ddy = getSignedDy(dSeg);
+            const ds = dList[j], ddx = round3(Math.max(0, Number(ds.dx) || 0)), ddy = getSignedDy(ds);
             const dnx = dcx + side.dirX * ddx, dny = dcy + ddy;
-            const dOrigIdx = (draftSeg && isDualParent && formState.dualInsertAfterIdx !== null && j > formState.dualInsertAfterIdx) ? j - 1 : (dSeg.isDraft ? -1 : j);
-            dPts.push({ seg: dSeg, i: j, x0: dcx, y0: dcy, x1: dnx, y1: dny, dx: ddx, dy: ddy, dirX: side.dirX });
-            trackPt(dnx, dny);
-            if (isDualParent) {
-              if (formState.dualEditingIdx !== null && dOrigIdx === formState.dualEditingIdx) {
-                highlightLines.push({ x1: dcx, y1: dcy, x2: dnx, y2: dny }); addFocusRect(dcx, dcy, dnx, dny);
-              } else if (dSeg.isDraft || (!draftSeg && formState.dualEditingIdx === null && j === dList.length - 1)) {
-                addFocusRect(dcx, dcy, dnx, dny);
-              }
+            const dOrig = (draftSeg && isDP && formState.dualInsertAfterIdx !== null && j > formState.dualInsertAfterIdx) ? j - 1 : (ds.isDraft ? -1 : j);
+            dPts.push({ seg:ds, i:j, x0:dcx, y0:dcy, x1:dnx, y1:dny, dx:ddx, dy:ddy, dirX:side.dirX }); track(dnx, dny);
+            if (isDP) {
+              if (formState.dualEditingIdx !== null && dOrig === formState.dualEditingIdx) { highlightLines.push({ x1:dcx, y1:dcy, x2:dnx, y2:dny }); addF(dcx, dcy, dnx, dny); }
+              else if (ds.isDraft || (!draftSeg && formState.dualEditingIdx === null && j === dList.length - 1)) addF(dcx, dcy, dnx, dny);
             }
             dcx = dnx; dcy = dny;
           }
-          runs.push({ side, isSub: true, pts: dPts });
+          runs.push({ isSub:true, pts:dPts });
         }
       }
       cx = nx; cy = ny;
     }
-    if (isActSide && list.length === 0) addFocusRect(0, 0, 0, 0);
-    runs.push({ side, isSub: false, pts });
+    if (isAct && !list.length) addF(0, 0, 0, 0);
+    runs.push({ isSub:false, pts });
   }
 
-  let lineId = 1;
-  const allObs = [];
-  for (const run of runs) {
-    const { pts, isSub } = run;
+  let lineId = 1; const allObs = [];
+  for (const { pts, isSub } of runs) {
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i], next = pts[i + 1], prev = pts[i - 1];
-      if (p.seg.isDraft) { draftLines.push({ x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 }); continue; }
+      if (p.seg.isDraft) { draftLines.push({ x1:p.x0, y1:p.y0, x2:p.x1, y2:p.y1 }); continue; }
       let ownId = null;
       if (p.dx > 0 || Math.abs(p.dy) > 0) {
         ownId = lineId++;
-        const obj = { id: ownId, x1: p.x0, y1: p.y0, x2: p.x1, y2: p.y1 };
-        (isSub ? subSurfaceLines : surfaceLines).push(obj);
-        allObs.push(obj);
+        const obj = { id:ownId, x1:p.x0, y1:p.y0, x2:p.x1, y2:p.y1 };
+        (isSub ? subSurfaceLines : surfaceLines).push(obj); allObs.push(obj);
       }
       if (p.dx > 0) {
-        const lx = Math.min(p.x0, p.x1), rx = Math.max(p.x0, p.x1);
-        const ly = p.x0 <= p.x1 ? p.y0 : p.y1, ry = p.x0 <= p.x1 ? p.y1 : p.y0;
-        const topY = Math.max(p.y0, p.y1);
-        dimH.push({ ownLineId: ownId, x1: lx, y1: ly, x2: rx, y2: ry, segTopY: topY, val: p.dx, isSub, textX: (lx + rx) / 2, dimY: topY });
+        const lx = Math.min(p.x0, p.x1), rx = Math.max(p.x0, p.x1), ly = p.x0 <= p.x1 ? p.y0 : p.y1, ry = p.x0 <= p.x1 ? p.y1 : p.y0, topY = Math.max(p.y0, p.y1);
+        dimH.push({ ownLineId:ownId, x1:lx, y1:ly, x2:rx, y2:ry, segTopY:topY, val:p.dx, isSub, textX:(lx + rx) / 2, dimY:topY });
       }
-      if (Math.abs(p.dy) + 1e-9 >= Math.max(0.0005, minVertDim)) {
+      if (Math.abs(p.dy) + 1e-9 >= Math.max(0.0005, minV)) {
         let refX = p.dx === 0 ? p.x0 : p.x1, offDir, offMag;
         if (p.dx === 0) {
           if (p.dy < 0) { offDir = p.dirX; offMag = Math.min(0.22, (next && next.dx > 0) ? next.dx * 0.45 : 0.22); }
           else { offDir = -p.dirX; offMag = Math.min(0.22, (prev && prev.dx > 0) ? prev.dx * 0.45 : 0.22); }
           if (offMag < 0.08) { offDir = p.dirX; offMag = 0.22; }
         } else { offDir = -p.dirX; offMag = Math.min(0.26, p.dx * 0.35); }
-        dimV.push({ x1: refX, y1: Math.min(p.y0, p.y1), x2: refX, y2: Math.max(p.y0, p.y1), val: Math.abs(p.dy), isSub, offDir, offsetX: offDir * offMag });
+        dimV.push({ x1:refX, y1:Math.min(p.y0, p.y1), x2:refX, y2:Math.max(p.y0, p.y1), val:Math.abs(p.dy), isSub, offDir, offsetX:offDir * offMag });
       }
       const lbl = formatLabelText(p.seg.type, isSub);
-      if (lbl) {
-        const prevSame = prev && !prev.seg.isDraft && formatLabelText(prev.seg.type, isSub) === lbl;
-        if (!prevSame) {
-          let ex = p.x1, ey = p.y1;
-          for (let k = i + 1; k < pts.length; k++) {
-            if (!pts[k].seg.isDraft && formatLabelText(pts[k].seg.type, isSub) === lbl) { ex = pts[k].x1; ey = pts[k].y1; }
-            else break;
-          }
-          const sw = Math.abs(ex - p.x0);
-          labels.push({ x: sw > 0 ? (p.x0 + ex) / 2 : (p.x0 + p.dirX * 0.22), xStart: p.x0, yStart: p.y0, xEnd: ex, yEnd: ey, y: 0, text: lbl, isSub, width: sw, row: 0 });
+      if (lbl && !(prev && !prev.seg.isDraft && formatLabelText(prev.seg.type, isSub) === lbl)) {
+        let ex = p.x1, ey = p.y1;
+        for (let k = i + 1; k < pts.length; k++) {
+          if (!pts[k].seg.isDraft && formatLabelText(pts[k].seg.type, isSub) === lbl) { ex = pts[k].x1; ey = pts[k].y1; } else break;
         }
+        const sw = Math.abs(ex - p.x0);
+        labels.push({ x:sw > 0 ? (p.x0 + ex) / 2 : (p.x0 + p.dirX * 0.22), xStart:p.x0, yStart:p.y0, xEnd:ex, yEnd:ey, y:0, text:lbl, isSub, width:sw, row:0 });
       }
     }
   }
 
   const baseCl = Math.max(0.14, txtH * 1.15), stackStep = Math.max(0.18, txtH * 1.45), marginX = txtH * 0.35;
-  const dimOrder = [...dimH].sort((a, b) => Math.abs(a.segTopY - b.segTopY) > 0.03 ? a.segTopY - b.segTopY : b.val - a.val);
   const placedBoxes = [];
-  for (const d of dimOrder) {
+  for (const d of [...dimH].sort((a, b) => Math.abs(a.segTopY - b.segTopY) > 0.03 ? a.segTopY - b.segTopY : b.val - a.val)) {
     const wT = estimateTextWidth(fmtDimVal(d.val, d.isSub), txtH);
     const oL = Math.min(d.x1, d.textX - wT / 2) - marginX, oR = Math.max(d.x2, d.textX + wT / 2) + marginX;
     let cY = d.segTopY + baseCl;
     for (let it = 0; it < 24; it++) {
       let sh = false; const oB = cY - txtH * 0.45, oT = cY + txtH * 1.40;
-      for (const b of placedBoxes) { if (oR > b.left && oL < b.right && oT > b.bot && oB < b.top) { cY = Math.max(cY + stackStep, b.top + txtH * 0.52); sh = true; break; } }
+      for (const b of placedBoxes) if (oR > b.left && oL < b.right && oT > b.bot && oB < b.top) { cY = Math.max(cY + stackStep, b.top + txtH * 0.52); sh = true; break; }
       if (sh) continue;
       for (const ln of allObs) {
         if (ln.id === d.ownLineId) continue;
@@ -1018,8 +727,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
       }
       if (!sh) break;
     }
-    d.dimY = cY;
-    placedBoxes.push({ left: oL, right: oR, bot: cY - txtH * 0.45, top: cY + txtH * 1.40 });
+    d.dimY = cY; placedBoxes.push({ left:oL, right:oR, bot:cY - txtH * 0.45, top:cY + txtH * 1.40 });
   }
 
   dimV.sort((a, b) => (a.x1 + a.offsetX) - (b.x1 + b.offsetX));
@@ -1027,1114 +735,702 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     const cur = dimV[i];
     for (let j = 0; j < i; j++) {
       const pD = dimV[j];
-      if (Math.abs((cur.x1 + cur.offsetX) - (pD.x1 + pD.offsetX)) < txtH * 2.3 && !(cur.y2 <= pD.y1 - 0.04 || cur.y1 >= pD.y2 + 0.04)) {
-        cur.offsetX += cur.offDir * (txtH * 2.4);
-      }
+      if (Math.abs((cur.x1 + cur.offsetX) - (pD.x1 + pD.offsetX)) < txtH * 2.3 && !(cur.y2 <= pD.y1 - 0.04 || cur.y1 >= pD.y2 + 0.04)) cur.offsetX += cur.offDir * (txtH * 2.4);
     }
   }
 
   labels.sort((a, b) => a.isSub !== b.isSub ? (a.isSub ? 1 : -1) : a.x - b.x);
   const lblPlaced = [], labelBaseY = minY - Math.max(0.30, txtH * 2.1), rowStep = Math.max(0.22, txtH * 1.75);
   for (const lb of labels) {
-    const wT = estimateTextWidth(lb.text, txtH) + txtH * 1.0, l = lb.x - wT / 2, r = lb.x + wT / 2;
+    const wT = estimateTextWidth(lb.text, txtH) + txtH, l = lb.x - wT / 2, r = lb.x + wT / 2;
     let row = 0;
     while (lblPlaced.some(p => p.row === row && !(r <= p.left || l >= p.right))) row++;
-    lb.row = row; lb.y = labelBaseY - row * rowStep;
-    lblPlaced.push({ left: l, right: r, row });
+    lb.row = row; lb.y = labelBaseY - row * rowStep; lblPlaced.push({ left:l, right:r, row });
     const dBot = lb.y - txtH * 0.25;
     if (lb.width > 0.001) {
-      if (Math.abs(lb.xStart) > 0.001) structDividers.push({ x: lb.xStart, yTop: lb.yStart - 0.03, yBot: dBot });
-      if (Math.abs(lb.xEnd) > 0.001) structDividers.push({ x: lb.xEnd, yTop: lb.yEnd - 0.03, yBot: dBot });
-    } else if (Math.abs(lb.xStart) > 0.001) {
-      structDividers.push({ x: lb.xStart, yTop: Math.min(lb.yStart, lb.yEnd) - 0.03, yBot: dBot });
-    }
+      if (Math.abs(lb.xStart) > 0.001) structDividers.push({ x:lb.xStart, yTop:lb.yStart - 0.03, yBot:dBot });
+      if (Math.abs(lb.xEnd) > 0.001) structDividers.push({ x:lb.xEnd, yTop:lb.yEnd - 0.03, yBot:dBot });
+    } else if (Math.abs(lb.xStart) > 0.001) structDividers.push({ x:lb.xStart, yTop:Math.min(lb.yStart, lb.yEnd) - 0.03, yBot:dBot });
   }
-
   const mergedDivs = [];
   for (const dv of structDividers) {
     const ex = mergedDivs.find(m => Math.abs(m.x - dv.x) < 0.005);
-    if (ex) { ex.yTop = Math.max(ex.yTop, dv.yTop); ex.yBot = Math.min(ex.yBot, dv.yBot); }
-    else mergedDivs.push({ ...dv });
+    if (ex) { ex.yTop = Math.max(ex.yTop, dv.yTop); ex.yBot = Math.min(ex.yBot, dv.yBot); } else mergedDivs.push({ ...dv });
   }
-
   if (focusPt) {
     const fx0 = focusPt.minX - 0.15, fx1 = focusPt.maxX + 0.15;
     for (const d of dimH) if (d.x2 >= fx0 && d.x1 <= fx1) focusPt.maxY = Math.max(focusPt.maxY, d.dimY + txtH * 1.6);
-    for (const lb of labels) {
-      const lx0 = Math.min(lb.xStart, lb.xEnd), lx1 = Math.max(lb.xStart, lb.xEnd);
-      if (lx1 >= fx0 && lx0 <= fx1) focusPt.minY = Math.min(focusPt.minY, lb.y - txtH * 1.0);
-    }
+    for (const lb of labels) if (Math.max(lb.xStart, lb.xEnd) >= fx0 && Math.min(lb.xStart, lb.xEnd) <= fx1) focusPt.minY = Math.min(focusPt.minY, lb.y - txtH);
   }
-
   const maxLblRow = labels.reduce((m, l) => Math.max(m, l.row), 0);
   const maxDimTopY = dimH.reduce((m, d) => Math.max(m, d.dimY + txtH * 1.5), maxY + txtH * 1.8);
   const roadMm = (section.road || []).reduce((s, a) => s + toMmInt(a.dx), 0);
   const privMm = (section.private || []).reduce((s, a) => s + toMmInt(a.dx), 0);
-  const totalRoad = roadMm / 1000;
-  const totalPriv = privMm / 1000;
-
   return {
     surfaceLines, subSurfaceLines, draftLines, highlightLines, dimH, dimV, labels, structDividers: mergedDivs, txtH,
     focusBounds: focusPt,
-    bounds: { minX: minX - 0.65, maxX: maxX + 0.65, minY: labelBaseY - maxLblRow * rowStep - txtH * 1.3, maxY: maxDimTopY + txtH * 1.5 },
-    totals: { road: totalRoad, priv: totalPriv, all: (roadMm + privMm) / 1000 }
+    bounds: { minX:minX - 0.65, maxX:maxX + 0.65, minY:labelBaseY - maxLblRow * rowStep - txtH * 1.3, maxY:maxDimTopY + txtH * 1.5 },
+    totals: { road:roadMm / 1000, priv:privMm / 1000, all:(roadMm + privMm) / 1000 }
   };
 }
 
-function getTargetViewportBox(comp, singleMode) {
+function getTargetViewportBox(comp, single) {
   const act = comp.items.find(it => it.idx === state.activeSectionIdx) || comp.items[0];
-  if (!act) return { minX: -2, maxX: 2, minY: -1, maxY: 1 };
-  if (singleMode && viewTransform.mode === 'auto' && act.geo.focusBounds) {
+  if (!act) return { minX:-2, maxX:2, minY:-1, maxY:1 };
+  if (single && viewTransform.mode === 'auto' && act.geo.focusBounds) {
     const fb = act.geo.focusBounds, b = act.geo.bounds;
     const fw = Math.max(0.2, fb.maxX - fb.minX), fh = Math.max(0.2, fb.maxY - fb.minY);
-    const padX = Math.max(0.7, fw * 0.35), padY = Math.max(0.35, fh * 0.25);
-    const spanX = Math.min(Math.max(2.4, b.maxX - b.minX), Math.max(2.6, fw + padX * 2));
-    const spanY = Math.min(Math.max(1.3, b.maxY - b.minY), Math.max(1.4, fh + padY * 2));
+    const spanX = Math.min(Math.max(2.4, b.maxX - b.minX), Math.max(2.6, fw + Math.max(0.7, fw * 0.35) * 2));
+    const spanY = Math.min(Math.max(1.3, b.maxY - b.minY), Math.max(1.4, fh + Math.max(0.35, fh * 0.25) * 2));
     const cx = (fb.minX + fb.maxX) / 2, cy = (fb.minY + fb.maxY) / 2 + act.offsetY;
-    return { minX: cx - spanX / 2, maxX: cx + spanX / 2, minY: cy - spanY / 2, maxY: cy + spanY / 2 };
+    return { minX:cx - spanX / 2, maxX:cx + spanX / 2, minY:cy - spanY / 2, maxY:cy + spanY / 2 };
   }
-  return { minX: act.geo.bounds.minX, maxX: act.geo.bounds.maxX, minY: act.botY, maxY: act.topY };
+  return { minX:act.geo.bounds.minX, maxX:act.geo.bounds.maxX, minY:act.botY, maxY:act.topY };
 }
 
 function renderPreview() {
-  const svg = document.getElementById('previewSvg');
-  const rect = svg.getBoundingClientRect();
-  const sw = rect.width || 360, sh = rect.height || 180, topPad = 4, footH = 16;
-  const singleMode = formState.dockOpen;
-
-  const buildComp = (curEffH) => {
+  const svg = $('previewSvg'), rect = svg.getBoundingClientRect();
+  const sw = rect.width || 360, sh = rect.height || 180, topPad = 4, footH = 16, single = formState.dockOpen;
+  const buildComp = curH => {
     const actIdx = Math.max(0, Math.min(state.activeSectionIdx, state.sections.length - 1));
-    if (singleMode) {
-      const sec = state.sections[actIdx];
-      const geo = computeSectionGeometry(sec, state.flipped, true, curEffH);
-      return {
-        items: [{ sec, idx: actIdx, geo, offsetY: 0, topY: geo.bounds.maxY, botY: geo.bounds.minY }],
-        minX: geo.bounds.minX, maxX: geo.bounds.maxX, minY: geo.bounds.minY, maxY: geo.bounds.maxY
-      };
+    if (single) {
+      const sec = state.sections[actIdx], geo = computeSectionGeometry(sec, state.flipped, true, curH);
+      return { items:[{ sec, idx:actIdx, geo, offsetY:0, topY:geo.bounds.maxY, botY:geo.bounds.minY }], minX:geo.bounds.minX, maxX:geo.bounds.maxX, minY:geo.bounds.minY, maxY:geo.bounds.maxY };
     }
-    const geos = state.sections.map((sec, idx) => ({
-      sec, idx, geo: computeSectionGeometry(sec, state.flipped, idx === actIdx, curEffH)
-    }));
-    const placed = new Array(geos.length);
-    const actItem = geos[actIdx];
-    placed[actIdx] = {
-      sec: actItem.sec, idx: actItem.idx, geo: actItem.geo,
-      offsetY: 0, topY: actItem.geo.bounds.maxY, botY: actItem.geo.bounds.minY
-    };
+    const geos = state.sections.map((sec, idx) => ({ sec, idx, geo:computeSectionGeometry(sec, state.flipped, false, curH) }));
+    const placed = new Array(geos.length), a = geos[actIdx];
+    placed[actIdx] = { ...a, offsetY:0, topY:a.geo.bounds.maxY, botY:a.geo.bounds.minY };
     for (let p = actIdx - 1; p >= 0; p--) {
-      const cur = geos[p];
-      const offY = (placed[p + 1].topY + 1.15) - cur.geo.bounds.minY;
-      placed[p] = {
-        sec: cur.sec, idx: cur.idx, geo: cur.geo,
-        offsetY: offY, topY: cur.geo.bounds.maxY + offY, botY: cur.geo.bounds.minY + offY
-      };
+      const c = geos[p], offY = placed[p + 1].topY + 1.15 - c.geo.bounds.minY;
+      placed[p] = { ...c, offsetY:offY, topY:c.geo.bounds.maxY + offY, botY:c.geo.bounds.minY + offY };
     }
     for (let p = actIdx + 1; p < geos.length; p++) {
-      const cur = geos[p];
-      const offY = (placed[p - 1].botY - 1.15) - cur.geo.bounds.maxY;
-      placed[p] = {
-        sec: cur.sec, idx: cur.idx, geo: cur.geo,
-        offsetY: offY, topY: cur.geo.bounds.maxY + offY, botY: cur.geo.bounds.minY + offY
-      };
+      const c = geos[p], offY = placed[p - 1].botY - 1.15 - c.geo.bounds.maxY;
+      placed[p] = { ...c, offsetY:offY, topY:c.geo.bounds.maxY + offY, botY:c.geo.bounds.minY + offY };
     }
-    let aMinX = placed[0].geo.bounds.minX, aMaxX = placed[0].geo.bounds.maxX;
-    for (let p = 1; p < placed.length; p++) {
-      aMinX = Math.min(aMinX, placed[p].geo.bounds.minX);
-      aMaxX = Math.max(aMaxX, placed[p].geo.bounds.maxX);
-    }
-    return { items: placed, minX: aMinX, maxX: aMaxX, minY: placed[placed.length - 1].botY, maxY: placed[0].topY };
+    return {
+      items:placed,
+      minX:Math.min(...placed.map(p => p.geo.bounds.minX)), maxX:Math.max(...placed.map(p => p.geo.bounds.maxX)),
+      minY:placed[placed.length - 1].botY, maxY:placed[0].topY
+    };
   };
 
-  let comp = null;
-  let effH = viewTransform.effH || 0.12;
-  if (!viewTransform.initialized || (singleMode && viewTransform.mode === 'auto')) {
-    const uH = Math.max(60, sh - topPad - footH - 8);
-    const uW = Math.max(40, sw - 16);
-    effH = 0.12;
-    let box = null, sc = 1;
-    for (let iter = 0; iter < 3; iter++) {
-      comp = buildComp(effH);
-      box = getTargetViewportBox(comp, singleMode);
+  let comp = null, effH = viewTransform.effH || 0.12;
+  if (!viewTransform.initialized || (single && viewTransform.mode === 'auto')) {
+    const uH = Math.max(60, sh - topPad - footH - 8), uW = Math.max(40, sw - 16);
+    effH = 0.12; let box = null, sc = 1;
+    for (let i = 0; i < 3; i++) {
+      comp = buildComp(effH); box = getTargetViewportBox(comp, single);
       sc = Math.max(5, Math.min(260, Math.min(uW / Math.max(1.2, box.maxX - box.minX), uH / Math.max(0.8, box.maxY - box.minY))));
-      const nextEffH = Math.max(0.08, 10.0 / Math.max(12, sc));
-      if (Math.abs(nextEffH - effH) < 0.002 || iter === 2) break;
-      effH = nextEffH;
+      const nextH = Math.max(0.08, 10 / Math.max(12, sc));
+      if (Math.abs(nextH - effH) < 0.002 || i === 2) break;
+      effH = nextH;
     }
-    viewTransform.effH = effH;
-    viewTransform.scale = sc;
-    viewTransform.tx = sw / 2 - ((box.minX + box.maxX) / 2) * sc;
-    viewTransform.ty = (topPad + (sh - topPad - footH) / 2) + ((box.minY + box.maxY) / 2) * sc;
-    viewTransform.initialized = true;
-  } else {
-    comp = buildComp(effH);
-  }
+    Object.assign(viewTransform, { effH, scale:sc, tx:sw / 2 - ((box.minX + box.maxX) / 2) * sc, ty:(topPad + (sh - topPad - footH) / 2) + ((box.minY + box.maxY) / 2) * sc, initialized:true });
+  } else comp = buildComp(effH);
 
-  const s = viewTransform.scale, fontPx = Math.max(8.5, Math.min(12.0, s * effH * 0.95));
-  const toX = x => x * s + viewTransform.tx, toY = y => -y * s + viewTransform.ty;
-  const bx = toX(0);
-  let out = `<line x1="${bx}" y1="0" x2="${bx}" y2="${sh - footH}" stroke="#dc2626" stroke-width="1.0" stroke-dasharray="6,3,1,3" opacity="0.85"/>`;
+  const s = viewTransform.scale, fontPx = r2(Math.max(8.5, Math.min(12, s * effH * 0.95)));
+  const toX = x => r2(x * s + viewTransform.tx), toY = y => r2(-y * s + viewTransform.ty);
+  const bx = toX(0), out = [];
+  const ln = (x1, y1, x2, y2, st, sw2, ex = '') => out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${st}" stroke-width="${sw2}"${ex}/>`);
+  const ci = (cx, cy, r, f, ex = '') => out.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}"${ex}/>`);
+  const tx = (x, y, c, f, t, ex = '') => out.push(`<text x="${x}" y="${y}" fill="${c}" font-size="${f}"${ex}>${escapeHtml(t)}</text>`);
 
+  ln(bx, 0, bx, sh - footH, '#dc2626', 1, ' stroke-dasharray="6,3,1,3" opacity="0.85"');
   for (const { sec, idx, geo, offsetY } of comp.items) {
-    const isAct = idx === state.activeSectionIdx;
-    const tY = toY(geo.bounds.maxY + offsetY - 0.12);
-    if (!singleMode && tY > topPad + 6 && tY < sh - footH - 2) {
-      out += `<text x="${toX(geo.bounds.minX + 0.15)}" y="${tY}" fill="${isAct ? '#0369a1' : '#475569'}" font-size="${fontPx + 0.5}" font-weight="800">${escapeHtml(sec.name)}</text>`;
-    }
+    const isAct = idx === state.activeSectionIdx, tY = toY(geo.bounds.maxY + offsetY - 0.12);
+    if (!single && tY > topPad + 6 && tY < sh - footH - 2) tx(toX(geo.bounds.minX + 0.15), tY, isAct ? '#0369a1' : '#475569', r2(fontPx + 0.5), sec.name, ' font-weight="800"');
     for (const h of geo.highlightLines) {
-      out += `<line x1="${toX(h.x1)}" y1="${toY(h.y1 + offsetY)}" x2="${toX(h.x2)}" y2="${toY(h.y2 + offsetY)}" stroke="#f59e0b" stroke-width="7" stroke-linecap="round" opacity="0.38"/>`;
-      out += `<circle cx="${toX(h.x1)}" cy="${toY(h.y1 + offsetY)}" r="3.2" fill="#d97706" opacity="0.85"/><circle cx="${toX(h.x2)}" cy="${toY(h.y2 + offsetY)}" r="3.2" fill="#d97706" opacity="0.85"/>`;
+      const x1 = toX(h.x1), y1 = toY(h.y1 + offsetY), x2 = toX(h.x2), y2 = toY(h.y2 + offsetY);
+      ln(x1, y1, x2, y2, '#f59e0b', 7, ' stroke-linecap="round" opacity="0.38"');
+      ci(x1, y1, 3.2, '#d97706', ' opacity="0.85"'); ci(x2, y2, 3.2, '#d97706', ' opacity="0.85"');
     }
-    out += `<circle cx="${bx}" cy="${toY(offsetY)}" r="${isAct ? '2.8' : '2.2'}" fill="#dc2626" opacity="${isAct ? '1' : '0.65'}"/>`;
-    for (const l of geo.surfaceLines) out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#0f172a" stroke-width="${isAct ? '1.5' : '1.1'}" stroke-linecap="round" opacity="${isAct ? '1' : '0.78'}"/>`;
-    for (const l of geo.subSurfaceLines) out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#0f172a" stroke-width="${isAct ? '1.3' : '1.0'}" stroke-dasharray="4,2.5" stroke-linecap="round" opacity="${isAct ? '0.95' : '0.72'}"/>`;
+    ci(bx, toY(offsetY), isAct ? 2.8 : 2.2, '#dc2626', ` opacity="${isAct ? 1 : 0.65}"`);
+    for (const l of geo.surfaceLines) ln(toX(l.x1), toY(l.y1 + offsetY), toX(l.x2), toY(l.y2 + offsetY), '#0f172a', isAct ? 1.5 : 1.1, ` stroke-linecap="round" opacity="${isAct ? 1 : 0.78}"`);
+    for (const l of geo.subSurfaceLines) ln(toX(l.x1), toY(l.y1 + offsetY), toX(l.x2), toY(l.y2 + offsetY), '#0f172a', isAct ? 1.3 : 1, ` stroke-dasharray="4,2.5" stroke-linecap="round" opacity="${isAct ? 0.95 : 0.72}"`);
     for (const l of geo.draftLines) {
-      out += `<line x1="${toX(l.x1)}" y1="${toY(l.y1 + offsetY)}" x2="${toX(l.x2)}" y2="${toY(l.y2 + offsetY)}" stroke="#0284c7" stroke-width="2.2" stroke-dasharray="5,3"/>`;
-      out += `<circle cx="${toX(l.x2)}" cy="${toY(l.y2 + offsetY)}" r="3.2" fill="#0284c7"/>`;
+      const x2 = toX(l.x2), y2 = toY(l.y2 + offsetY);
+      ln(toX(l.x1), toY(l.y1 + offsetY), x2, y2, '#0284c7', 2.2, ' stroke-dasharray="5,3"'); ci(x2, y2, 3.2, '#0284c7');
     }
     for (const d of geo.dimH) {
       const x1 = toX(d.x1), x2 = toX(d.x2), y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY), dy = toY(d.dimY + offsetY);
       if (dy < 2 || dy > sh - footH - 2) continue;
-      if (y1 - 2 > dy) out += `<line x1="${x1}" y1="${y1 - 2}" x2="${x1}" y2="${dy - 2.5}" stroke="#0284c7" stroke-width="0.7" opacity="0.65"/>`;
-      if (y2 - 2 > dy) out += `<line x1="${x2}" y1="${y2 - 2}" x2="${x2}" y2="${dy - 2.5}" stroke="#0284c7" stroke-width="0.7" opacity="0.65"/>`;
-      out += `<line x1="${x1}" y1="${dy}" x2="${x2}" y2="${dy}" stroke="#0284c7" stroke-width="0.9"/><line x1="${x1}" y1="${dy - 2.2}" x2="${x1}" y2="${dy + 2.2}" stroke="#0284c7" stroke-width="0.9"/><line x1="${x2}" y1="${dy - 2.2}" x2="${x2}" y2="${dy + 2.2}" stroke="#0284c7" stroke-width="0.9"/>`;
-      out += `<text x="${toX(d.textX)}" y="${dy - 2}" text-anchor="middle" fill="#0369a1" font-size="${fontPx}" font-weight="700" font-family="monospace">${escapeHtml(fmtDimVal(d.val, d.isSub))}</text>`;
+      if (y1 - 2 > dy) ln(x1, r2(y1 - 2), x1, r2(dy - 2.5), '#0284c7', 0.7, ' opacity="0.65"');
+      if (y2 - 2 > dy) ln(x2, r2(y2 - 2), x2, r2(dy - 2.5), '#0284c7', 0.7, ' opacity="0.65"');
+      ln(x1, dy, x2, dy, '#0284c7', 0.9); ln(x1, r2(dy - 2.2), x1, r2(dy + 2.2), '#0284c7', 0.9); ln(x2, r2(dy - 2.2), x2, r2(dy + 2.2), '#0284c7', 0.9);
+      tx(toX(d.textX), r2(dy - 2), '#0369a1', fontPx, fmtDimVal(d.val, d.isSub), ' text-anchor="middle" font-weight="700" font-family="monospace"');
     }
     for (const d of geo.dimV) {
       const x = toX(d.x1), dx = toX(d.x1 + d.offsetX), y1 = toY(d.y1 + offsetY), y2 = toY(d.y2 + offsetY);
       const yT = Math.min(y1, y2), yB = Math.max(y1, y2);
       if (yB < 2 || yT > sh - footH - 2) continue;
-      let lblY = (yT + yB) / 2;
-      if (yB - yT >= 22) { const minLY = Math.max(yT + 10, 10), maxLY = Math.min(yB - 10, sh - footH - 12); if (minLY <= maxLY) lblY = Math.max(minLY, Math.min(maxLY, lblY)); }
-      const sgn = d.offsetX >= 0 ? 1 : -1, tx = dx + sgn * (fontPx * 0.75);
-      out += `<line x1="${x}" y1="${y1}" x2="${dx + sgn * 2}" y2="${y1}" stroke="#0284c7" stroke-width="0.7" opacity="0.65"/><line x1="${x}" y1="${y2}" x2="${dx + sgn * 2}" y2="${y2}" stroke="#0284c7" stroke-width="0.7" opacity="0.65"/><line x1="${dx}" y1="${y1}" x2="${dx}" y2="${y2}" stroke="#0284c7" stroke-width="0.9"/>`;
-      out += `<text x="${tx}" y="${lblY}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${tx} ${lblY})" fill="#0369a1" font-size="${fontPx}" font-weight="700" font-family="monospace">${escapeHtml(fmtDimVal(d.val, d.isSub))}</text>`;
+      let lblY = r2((yT + yB) / 2);
+      if (yB - yT >= 22) { const mn = Math.max(yT + 10, 10), mx = Math.min(yB - 10, sh - footH - 12); if (mn <= mx) lblY = r2(Math.max(mn, Math.min(mx, lblY))); }
+      const sgn = d.offsetX >= 0 ? 1 : -1, tX = r2(dx + sgn * fontPx * 0.75);
+      ln(x, y1, r2(dx + sgn * 2), y1, '#0284c7', 0.7, ' opacity="0.65"'); ln(x, y2, r2(dx + sgn * 2), y2, '#0284c7', 0.7, ' opacity="0.65"'); ln(dx, y1, dx, y2, '#0284c7', 0.9);
+      tx(tX, lblY, '#0369a1', fontPx, fmtDimVal(d.val, d.isSub), ` text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${tX} ${lblY})" font-weight="700" font-family="monospace"`);
     }
-    for (const dv of geo.structDividers) out += `<line x1="${toX(dv.x)}" y1="${toY(dv.yTop + offsetY)}" x2="${toX(dv.x)}" y2="${toY(dv.yBot + offsetY)}" stroke="#64748b" stroke-width="0.8" stroke-dasharray="3,2" opacity="0.85"/>`;
-    for (const lb of geo.labels) out += `<text x="${toX(lb.x)}" y="${toY(lb.y + offsetY)}" text-anchor="middle" fill="#334155" font-size="${fontPx}" font-weight="700">${escapeHtml(lb.text)}</text>`;
+    for (const dv of geo.structDividers) ln(toX(dv.x), toY(dv.yTop + offsetY), toX(dv.x), toY(dv.yBot + offsetY), '#64748b', 0.8, ' stroke-dasharray="3,2" opacity="0.85"');
+    for (const lb of geo.labels) tx(toX(lb.x), toY(lb.y + offsetY), '#334155', fontPx, lb.text, ' text-anchor="middle" font-weight="700"');
   }
+  out.push(`<rect x="0" y="${sh - footH}" width="${sw}" height="${footH}" fill="#f1f5f9"/>`);
+  ln(0, sh - footH, sw, sh - footH, '#64748b', 1);
+  tx(6, sh - 4, '#0f172a', 9.5, state.flipped ? '← 申請地側' : '← 道路側', ' font-weight="700"');
+  tx(sw - 6, sh - 4, '#0f172a', 9.5, state.flipped ? '道路側 →' : '申請地側 →', ' text-anchor="end" font-weight="700"');
+  tx(r2(Math.max(66, Math.min(sw - 66, bx))), sh - 4, '#dc2626', 9.5, '境界', ' text-anchor="middle" font-weight="800"');
+  svg.innerHTML = out.join('');
 
-  out += `<rect x="0" y="${sh - footH}" width="${sw}" height="${footH}" fill="#f1f5f9"/><line x1="0" y1="${sh - footH}" x2="${sw}" y2="${sh - footH}" stroke="#64748b" stroke-width="1"/>`;
-  out += `<text x="6" y="${sh - 4}" fill="#0f172a" font-size="9.5" font-weight="700">${state.flipped ? '← 申請地側' : '← 道路側'}</text>`;
-  out += `<text x="${sw - 6}" y="${sh - 4}" text-anchor="end" fill="#0f172a" font-size="9.5" font-weight="700">${state.flipped ? '道路側 →' : '申請地側 →'}</text>`;
-  out += `<text x="${Math.max(66, Math.min(sw - 66, bx))}" y="${sh - 4}" text-anchor="middle" fill="#dc2626" font-size="9.5" font-weight="800">境界</text>`;
-  svg.innerHTML = out;
-
-  const aSec = state.sections[state.activeSectionIdx];
-  const aGeo = comp.items.find(it => it.idx === state.activeSectionIdx)?.geo;
+  const aSec = state.sections[state.activeSectionIdx], aGeo = comp.items.find(it => it.idx === state.activeSectionIdx)?.geo;
   if (aSec && aGeo) {
     const hasDual = [...(aSec.road || []), ...(aSec.private || [])].some(x => x.dualBranches?.length > 0);
-    const modeTag = singleMode ? '[単体]' : `(${state.sections.length}断面)`;
-    document.getElementById('hudInfo').innerHTML = `<b>${escapeHtml(aSec.name)}</b>${hasDual ? '[二重]' : ''}${modeTag}｜道:${escapeHtml(fmtDimVal(aGeo.totals.road))} 申:${escapeHtml(fmtDimVal(aGeo.totals.priv))} 計:${escapeHtml(fmtDimVal(aGeo.totals.all))}m`;
+    $('hudInfo').innerHTML = `<b>${escapeHtml(aSec.name)}</b>${hasDual ? '[二重]' : ''}${single ? '[単体]' : `(${state.sections.length}断面)`}｜道:${escapeHtml(fmtDimVal(aGeo.totals.road))} 申:${escapeHtml(fmtDimVal(aGeo.totals.priv))} 計:${escapeHtml(fmtDimVal(aGeo.totals.all))}m`;
   }
 }
 
-function resetViewFit() { viewTransform.mode = 'fit'; viewTransform.initialized = false; renderPreview(); }
-function resetViewAuto() { viewTransform.mode = formState.dockOpen ? 'auto' : 'fit'; viewTransform.initialized = false; renderPreview(); }
-function zoomPreview(factor) {
-  const svg = document.getElementById('previewSvg'), r = svg.getBoundingClientRect();
-  const cx = (r.width || 360) / 2, cy = (r.height || 180) / 2;
-  const next = Math.max(5, Math.min(300, viewTransform.scale * factor)), f = next / viewTransform.scale;
-  viewTransform.tx = cx - (cx - viewTransform.tx) * f; viewTransform.ty = cy - (cy - viewTransform.ty) * f;
-  viewTransform.scale = next; viewTransform.mode = 'manual'; viewTransform.initialized = true;
-  renderPreview();
+function applyZoom(next, cx, cy) {
+  const cl = Math.max(5, Math.min(300, next)), f = cl / (viewTransform.scale || 1);
+  viewTransform.tx = cx - (cx - viewTransform.tx) * f;
+  viewTransform.ty = cy - (cy - viewTransform.ty) * f;
+  viewTransform.scale = cl; viewTransform.mode = 'manual'; viewTransform.initialized = true;
+  schedulePreview();
 }
-
-(function setupCanvasGestures() {
-  const wrap = document.getElementById('previewWrap');
-  let dragging = false, lx = 0, ly = 0, lDist = 0;
-  wrap.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
-  window.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    if (Math.hypot(e.clientX - lx, e.clientY - ly) > 0.5) viewTransform.mode = 'manual';
-    viewTransform.tx += e.clientX - lx; viewTransform.ty += e.clientY - ly; lx = e.clientX; ly = e.clientY; renderPreview();
+function zoomPreview(factor) {
+  const r = $('previewSvg').getBoundingClientRect();
+  applyZoom(viewTransform.scale * factor, (r.width || 360) / 2, (r.height || 180) / 2);
+}
+(() => {
+  const wrap = $('previewWrap'), ptrs = new Set();
+  let dragId = null, lx = 0, ly = 0, lDist = 0;
+  wrap.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    ptrs.add(e.pointerId);
+    if (ptrs.size === 1) { dragId = e.pointerId; lx = e.clientX; ly = e.clientY; } else dragId = null;
   });
-  window.addEventListener('pointerup', () => { dragging = false; });
+  window.addEventListener('pointermove', e => {
+    if (dragId !== e.pointerId || ptrs.size !== 1) return;
+    if (Math.hypot(e.clientX - lx, e.clientY - ly) > 0.5) viewTransform.mode = 'manual';
+    viewTransform.tx += e.clientX - lx; viewTransform.ty += e.clientY - ly; lx = e.clientX; ly = e.clientY;
+    schedulePreview();
+  });
+  const endPtr = e => { ptrs.delete(e.pointerId); if (dragId === e.pointerId) dragId = null; };
+  window.addEventListener('pointerup', endPtr); window.addEventListener('pointercancel', endPtr);
   wrap.addEventListener('wheel', e => {
-    e.preventDefault();
-    const r = wrap.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top;
-    const next = Math.max(5, Math.min(300, viewTransform.scale * (e.deltaY < 0 ? 1.15 : 0.87))), f = next / viewTransform.scale;
-    viewTransform.tx = cx - (cx - viewTransform.tx) * f; viewTransform.ty = cy - (cy - viewTransform.ty) * f;
-    viewTransform.scale = next; viewTransform.mode = 'manual'; renderPreview();
+    e.preventDefault(); const r = wrap.getBoundingClientRect();
+    applyZoom(viewTransform.scale * (e.deltaY < 0 ? 1.15 : 0.87), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
   wrap.addEventListener('touchmove', e => {
-    if (e.touches.length === 2) {
-      e.preventDefault();
-      const t1 = e.touches[0], t2 = e.touches[1], dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-      if (lDist > 0) {
-        const r = wrap.getBoundingClientRect(), cx = (t1.clientX + t2.clientX) / 2 - r.left, cy = (t1.clientY + t2.clientY) / 2 - r.top;
-        const next = Math.max(5, Math.min(300, viewTransform.scale * (dist / lDist))), f = next / viewTransform.scale;
-        viewTransform.tx = cx - (cx - viewTransform.tx) * f; viewTransform.ty = cy - (cy - viewTransform.ty) * f;
-        viewTransform.scale = next; viewTransform.mode = 'manual'; renderPreview();
-      }
-      lDist = dist;
+    if (e.touches.length !== 2) return;
+    e.preventDefault(); dragId = null;
+    const [t1, t2] = e.touches, dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    if (lDist > 0) {
+      const r = wrap.getBoundingClientRect();
+      applyZoom(viewTransform.scale * (dist / lDist), (t1.clientX + t2.clientX) / 2 - r.left, (t1.clientY + t2.clientY) / 2 - r.top);
     }
+    lDist = dist;
   }, { passive: false });
-  wrap.addEventListener('touchend', () => { lDist = 0; });
+  const endTouch = e => { if (e.touches.length < 2) lDist = 0; };
+  wrap.addEventListener('touchend', endTouch); wrap.addEventListener('touchcancel', endTouch);
 })();
 
-function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
-
-function getActiveTypeInput() {
-  return document.getElementById(formState.calcMode === 'hyp' ? 'inputTypeHyp' : 'inputType');
-}
-function lockTypeInput(el) {
-  if (!el) return;
-  el.readOnly = true;
-  el.inputMode = 'none';
-  el.setAttribute('inputmode', 'none');
-  el.classList.remove('direct-editing');
-}
-function lockAllTypeInputs() {
-  lockTypeInput(document.getElementById('inputType'));
-  lockTypeInput(document.getElementById('inputTypeHyp'));
-}
+const getActiveTypeInput = () => $(formState.calcMode === 'hyp' ? 'inputTypeHyp' : 'inputType');
+function lockTypeInput(el) { if (!el) return; el.readOnly = true; el.inputMode = 'none'; el.setAttribute('inputmode', 'none'); el.classList.remove('direct-editing'); }
 function endDirectTypeInput() {
   const act = document.activeElement;
   if (act && (act.id === 'inputType' || act.id === 'inputTypeHyp')) act.blur();
-  lockAllTypeInputs();
+  lockTypeInput($('inputType')); lockTypeInput($('inputTypeHyp'));
 }
 function syncTypeInputHighlight() {
-  const isChips = formState.dockOpen && formState.chipsOpen;
-  ['inputType', 'inputTypeHyp'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.classList.toggle('chips-active', isChips);
-  });
+  const on = formState.dockOpen && formState.chipsOpen;
+  ['inputType','inputTypeHyp'].forEach(id => $(id)?.classList.toggle('chips-active', on));
 }
-function onTypeFieldTap(el) {
-  if (el && !el.readOnly) return;
-  openStructChips();
-}
-function onTypeInputBlur(el) {
-  if (!el.readOnly) {
-    lockTypeInput(el);
-    syncTypeInputHighlight();
-  }
-}
+const onTypeFieldTap = el => { if (el && el.readOnly) openStructChips(); };
+const onTypeInputBlur = el => { if (!el.readOnly) { lockTypeInput(el); syncTypeInputHighlight(); } };
 function onTypeInputKeydown(e, el) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    el.blur();
-    if (formState.calcMode === 'hyp' && formState.hypLStr === '') formState.focus = 'hypL';
-    else if (formState.calcMode !== 'hyp' && formState.dxStr === '') formState.focus = 'dx';
-    formState.overwritePending = true;
-    syncInputDisplay();
-  }
+  if (e.key !== 'Enter') return;
+  e.preventDefault(); el.blur();
+  if (formState.calcMode === 'hyp' && !formState.hypLStr) formState.focus = 'hypL';
+  else if (formState.calcMode !== 'hyp' && !formState.dxStr) formState.focus = 'dx';
+  formState.overwritePending = true; syncInputDisplay();
 }
-function openStructChips() {
-  endDirectTypeInput();
-  formState.chipsOpen = true;
-  renderChips();
-  document.getElementById('structChipsWrap').classList.add('open');
-  syncTypeInputHighlight();
-}
-function closeStructChips() {
-  formState.chipsOpen = false;
-  document.getElementById('structChipsWrap').classList.remove('open');
-  syncTypeInputHighlight();
-}
+function onTypeInput(el) { setTypeVal(el.value, el); renderChips(); schedulePreview(); }
+function openStructChips() { endDirectTypeInput(); formState.chipsOpen = true; renderChips(); $('structChipsWrap').classList.add('open'); syncTypeInputHighlight(); }
+function closeStructChips() { formState.chipsOpen = false; $('structChipsWrap').classList.remove('open'); syncTypeInputHighlight(); }
 function startDirectTypeInput() {
-  closeStructChips();
-  const inp = getActiveTypeInput();
-  if (!inp) return;
-  inp.readOnly = false;
-  inp.inputMode = 'text';
-  inp.setAttribute('inputmode', 'text');
-  inp.classList.add('direct-editing');
-  inp.focus();
-  try {
-    const len = inp.value.length;
-    inp.setSelectionRange(len, len);
-  } catch (e) {}
+  closeStructChips(); const inp = getActiveTypeInput(); if (!inp) return;
+  inp.readOnly = false; inp.inputMode = 'text'; inp.setAttribute('inputmode', 'text'); inp.classList.add('direct-editing'); inp.focus();
+  try { const n = inp.value.length; inp.setSelectionRange(n, n); } catch (e) {}
 }
+const promoteRecentStructure = st => { if (st && st !== '構造物') state.recentStructures = [st, ...state.recentStructures.filter(x => x !== st)].slice(0, 18); };
 
 function openInputDock() {
-  endDirectTypeInput();
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, hypHint: '', dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
-  viewTransform.mode = 'auto'; viewTransform.initialized = false;
-  renderAll();
-  setTimeout(() => { resetViewAuto(); const el = document.getElementById('itemList'); el.scrollTop = el.scrollHeight; }, 0);
+  endDirectTypeInput(); resetForm({ dockOpen: true });
+  renderAll('auto'); const el = $('itemList'); el.scrollTop = el.scrollHeight;
 }
-function closeInputDock() {
-  endDirectTypeInput();
-  Object.assign(formState, { dockOpen: false, chipsOpen: false, hypHint: '', editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, overwritePending: false });
-  viewTransform.mode = 'fit'; viewTransform.initialized = false;
-  renderAll();
-  setTimeout(resetViewFit, 0);
-}
+function closeInputDock() { endDirectTypeInput(); resetForm({ dockOpen: false }); renderAll('fit'); }
 function setInputMode(mode) {
-  endDirectTypeInput();
-  formState.calcMode = mode; formState.chipsOpen = false; formState.hypHint = ''; formState.focus = mode === 'hyp' ? 'hypL' : 'dx';
-  document.getElementById(mode === 'hyp' ? 'inputTypeHyp' : 'inputType').value = document.getElementById(mode === 'hyp' ? 'inputType' : 'inputTypeHyp').value;
-  formState.overwritePending = true; syncInputDisplay(); renderPreview();
+  endDirectTypeInput(); const cur = getTypeVal();
+  Object.assign(formState, { calcMode: mode, chipsOpen: false, hypHint: '', focus: mode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
+  setTypeVal(cur); syncInputDisplay(); schedulePreview();
 }
 function cycleHypSubType() {
-  endDirectTypeInput();
-  const ord = ['dy', 'dx', 'bu'];
-  formState.chipsOpen = false; formState.hypHint = ''; formState.hypSubType = ord[(ord.indexOf(formState.hypSubType) + 1) % 3];
-  formState.hypSubStr = ''; formState.focus = 'hypSub'; formState.overwritePending = true;
-  syncInputDisplay(); renderPreview();
-}
-function syncHypType(val) { document.getElementById('inputType').value = val; renderChips(); renderPreview(); }
-function promoteRecentStructure(st) {
-  if (!st || st === '構造物') return;
-  state.recentStructures = [st, ...state.recentStructures.filter(x => x !== st)].slice(0, 18);
+  endDirectTypeInput(); const ord = ['dy','dx','bu'];
+  Object.assign(formState, { chipsOpen: false, hypHint: '', hypSubType: ord[(ord.indexOf(formState.hypSubType) + 1) % 3], hypSubStr: '', focus: 'hypSub', overwritePending: true });
+  syncInputDisplay(); schedulePreview();
 }
 
-let secLongPressTimer = null;
-let secLongPressFired = false;
-let secPressStart = null;
-let secPressIdx = null;
-let secIgnoreClickUntil = 0;
-
-function cancelSectionLongPress() {
-  if (secLongPressTimer !== null) {
-    clearTimeout(secLongPressTimer);
-    secLongPressTimer = null;
-  }
-  secPressStart = null;
-  secPressIdx = null;
-}
-
+let secTimer = null, secFired = false, secStart = null, secIdx = null, secIgnoreUntil = 0;
+const cancelSecLP = () => { if (secTimer !== null) { clearTimeout(secTimer); secTimer = null; } secStart = secIdx = null; };
 function onSectionTabClick(e, idx) {
-  if (secLongPressFired || Date.now() < secIgnoreClickUntil) {
-    e.preventDefault();
-    e.stopPropagation();
-    secLongPressFired = false;
-    return;
-  }
+  if (secFired || Date.now() < secIgnoreUntil) { e.preventDefault(); e.stopPropagation(); secFired = false; return; }
   selectSection(idx);
 }
-
-(function setupSectionBarLongPress() {
-  const bar = document.getElementById('sectionBar');
-  if (!bar) return;
-
+(() => {
+  const bar = $('sectionBar'); if (!bar) return;
   bar.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const tab = e.target.closest('.sec-tab[data-sec-idx]');
-    if (!tab) return;
-    const idx = parseInt(tab.getAttribute('data-sec-idx'), 10);
-    if (isNaN(idx)) return;
-    cancelSectionLongPress();
-    secLongPressFired = false;
-    secPressIdx = idx;
-    secPressStart = { x: e.clientX, y: e.clientY };
-    secLongPressTimer = setTimeout(() => {
-      const targetIdx = secPressIdx;
-      secLongPressTimer = null;
-      secPressStart = null;
-      secPressIdx = null;
-      if (targetIdx === null || !state.sections[targetIdx]) return;
-      secLongPressFired = true;
-      secIgnoreClickUntil = Date.now() + 800;
-      if (navigator.vibrate) { try { navigator.vibrate(25); } catch (err) {} }
-      renameSection(targetIdx);
-      secIgnoreClickUntil = Date.now() + 400;
-      setTimeout(() => { secLongPressFired = false; }, 50);
+    const tab = e.target.closest('.sec-tab[data-sec-idx]'); if (!tab) return;
+    const idx = parseInt(tab.getAttribute('data-sec-idx'), 10); if (isNaN(idx)) return;
+    cancelSecLP(); secFired = false; secIdx = idx; secStart = { x: e.clientX, y: e.clientY };
+    secTimer = setTimeout(() => {
+      const t = secIdx; cancelSecLP();
+      if (t === null || !state.sections[t]) return;
+      secFired = true; secIgnoreUntil = Date.now() + 800;
+      try { navigator.vibrate?.(25); } catch (err) {}
+      renameSection(t); secIgnoreUntil = Date.now() + 400; setTimeout(() => { secFired = false; }, 50);
     }, 500);
   });
-
-  bar.addEventListener('pointermove', e => {
-    if (!secPressStart) return;
-    if (Math.hypot(e.clientX - secPressStart.x, e.clientY - secPressStart.y) > 8) {
-      cancelSectionLongPress();
-    }
-  });
-
-  bar.addEventListener('pointerup', cancelSectionLongPress);
-  bar.addEventListener('pointercancel', cancelSectionLongPress);
-  bar.addEventListener('pointerleave', cancelSectionLongPress);
-  bar.addEventListener('scroll', cancelSectionLongPress, { passive: true });
-  bar.addEventListener('contextmenu', e => {
-    if (e.target.closest('.sec-tab[data-sec-idx]')) e.preventDefault();
-  });
+  bar.addEventListener('pointermove', e => { if (secStart && Math.hypot(e.clientX - secStart.x, e.clientY - secStart.y) > 8) cancelSecLP(); });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => bar.addEventListener(ev, cancelSecLP));
+  bar.addEventListener('scroll', cancelSecLP, { passive: true });
+  bar.addEventListener('contextmenu', e => { if (e.target.closest('.sec-tab[data-sec-idx]')) e.preventDefault(); });
 })();
 
 function renderSectionBar() {
-  const bar = document.getElementById('sectionBar');
-  let html = state.sections.map((s, idx) => {
-    const hasD = [...(s.road || []), ...(s.private || [])].some(seg => seg.dualBranches?.length > 0);
-    return `<button class="sec-tab ${idx === state.activeSectionIdx ? 'active' : ''}" data-sec-idx="${idx}" title="タップで切替・長押しで名称変更" onclick="onSectionTabClick(event, ${idx})">${escapeHtml(s.name)}${hasD ? '<span class="sec-dot"></span>' : ''}</button>`;
-  }).join('');
-  html += `<button class="sec-tab sec-add-btn" onclick="addSection()" title="新規断面を追加" aria-label="新規断面を追加">＋</button><div class="sec-tools"><button onclick="duplicateSection()">複製</button>${state.sections.length > 1 ? `<button class="danger" onclick="deleteSection()">削除</button>` : ''}</div>`;
-  bar.innerHTML = html;
-  const actTab = bar.querySelector('.sec-tab.active');
-  if (actTab?.scrollIntoView) actTab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  const bar = $('sectionBar');
+  bar.innerHTML = state.sections.map((s, i) => {
+    const hasD = [...(s.road || []), ...(s.private || [])].some(x => x.dualBranches?.length > 0);
+    return `<button class="sec-tab ${i === state.activeSectionIdx ? 'active' : ''}" data-sec-idx="${i}" title="タップで切替・長押しで名称変更" onclick="onSectionTabClick(event,${i})">${escapeHtml(s.name)}${hasD ? '<span class="sec-dot"></span>' : ''}</button>`;
+  }).join('') + `<button class="sec-tab sec-add-btn" onclick="createSection(false)" title="新規断面を追加" aria-label="新規断面を追加">＋</button><div class="sec-tools"><button onclick="createSection(true)">複製</button>${state.sections.length > 1 ? '<button class="danger" onclick="deleteSection()">削除</button>' : ''}</div>`;
+  bar.querySelector('.sec-tab.active')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
 }
-
 function renderSideTabs() {
   const sec = state.sections[state.activeSectionIdx];
-  const rDual = (sec.road || []).reduce((n, s) => n + (s.dualBranches?.length || 0), 0);
-  const pDual = (sec.private || []).reduce((n, s) => n + (s.dualBranches?.length || 0), 0);
-  document.getElementById('sideTabs').innerHTML = `
-    <div class="side-tab road ${state.activeSide === 'road' ? 'active' : ''}" onclick="selectSide('road')">道路側（${state.flipped ? '右' : '左'}・${(sec.road?.length || 0) + (rDual ? `+${rDual}` : '')}）</div>
-    <div class="side-tab priv ${state.activeSide === 'private' ? 'active' : ''}" onclick="selectSide('private')">申請地側（${state.flipped ? '左' : '右'}・${(sec.private?.length || 0) + (pDual ? `+${pDual}` : '')}）</div>`;
+  const cnt = side => { const a = sec[side] || [], d = a.reduce((n, s) => n + (s.dualBranches?.length || 0), 0); return a.length + (d ? `+${d}` : ''); };
+  $('sideTabs').innerHTML =
+    `<div class="side-tab road ${state.activeSide === 'road' ? 'active' : ''}" onclick="selectSide('road')">道路側（${state.flipped ? '右' : '左'}・${cnt('road')}）</div>` +
+    `<div class="side-tab priv ${state.activeSide === 'private' ? 'active' : ''}" onclick="selectSide('private')">申請地側（${state.flipped ? '左' : '右'}・${cnt('private')}）</div>`;
 }
-
+const fmtDyDisp = s => escapeHtml((s.dyType === '+' || s.dyType === '-') ? `${s.dyType}${fmtNum(s.dyVal)}` : 'L');
 function renderItemList() {
-  const list = state.sections[state.activeSectionIdx][state.activeSide] || [];
-  const box = document.getElementById('itemList');
-  if (list.length === 0) {
-    box.innerHTML = `<div style="text-align:center; color:#475569; font-weight:600; padding:8px; font-size:11px;">区間なし。「＋ 新規区間を追加」から境界(0,0)側より順に追加</div>`;
-    return;
-  }
-  let html = '';
+  const list = state.sections[state.activeSectionIdx][state.activeSide] || [], box = $('itemList');
+  if (!list.length) { box.innerHTML = '<div style="text-align:center;color:#475569;font-weight:600;padding:8px;font-size:11px">区間なし。「＋ 新規区間を追加」から境界(0,0)側より順に追加</div>'; return; }
+  const out = [];
   list.forEach((seg, i) => {
-    const safeDyType = (seg.dyType === '+' || seg.dyType === '-') ? seg.dyType : 'L';
-    const dyDisp = escapeHtml(safeDyType === 'L' ? 'L' : `${safeDyType}${fmtNum(seg.dyVal)}`);
-    const dxDisp = escapeHtml(fmtNum(seg.dx));
     const subs = []; if (i === 0) subs.push('境界起点'); if (seg.hypNote) subs.push(escapeHtml(seg.hypNote));
     const isEd = formState.editingIdx === i && formState.dualParentIdx === null;
     const isIns = formState.insertAfterIdx === i && formState.dualParentIdx === null;
-    const isDT = formState.dualParentIdx === i;
-    const brs = seg.dualBranches || [];
-    html += `<div class="seg-card ${isEd ? 'editing' : ''} ${isIns ? 'insert-after' : ''} ${isDT ? 'dual-target' : ''}">
-      <div class="seg-idx">${i + 1}</div>
-      <div class="seg-main" onclick="startEditSegment(${i})"><div><span class="seg-val">${dyDisp} / ${dxDisp}</span><span class="seg-type">${escapeHtml(seg.type)}</span></div>${subs.length ? `<div class="seg-sub">${subs.join(' ｜ ')}</div>` : ''}</div>
-      <div class="seg-ops">
-        <button class="${isDT ? 'active-dual' : (brs.length ? 'has-dual' : '')}" onclick="startDualFromSegment(${i})">${brs.length ? `二重(${brs.length})` : '二重'}</button>
-        <button onclick="setInsertAfter(${i})">＋挿入</button><button onclick="moveSeg(${i}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button><button onclick="moveSeg(${i}, 1)" ${i === list.length - 1 ? 'disabled' : ''}>↓</button><button class="del-btn" onclick="removeSeg(${i})">✕</button>
-      </div></div>`;
-    brs.forEach((dSeg, j) => {
-      const safeDDyType = (dSeg.dyType === '+' || dSeg.dyType === '-') ? dSeg.dyType : 'L';
-      const dDy = escapeHtml(safeDDyType === 'L' ? 'L' : `${safeDDyType}${fmtNum(dSeg.dyVal)}`);
-      const dDx = escapeHtml(fmtNum(dSeg.dx));
-      const dSubs = []; if (j === 0) dSubs.push(`#${i + 1}始点分岐`); if (dSeg.hypNote) dSubs.push(escapeHtml(dSeg.hypNote));
-      const isDEd = formState.dualParentIdx === i && formState.dualEditingIdx === j;
-      const isDIns = formState.dualParentIdx === i && formState.dualInsertAfterIdx === j;
-      html += `<div class="dual-card ${isDEd ? 'editing' : ''} ${isDIns ? 'insert-after' : ''}">
-        <div class="dual-idx">↳二重${j + 1}</div>
-        <div class="seg-main" onclick="startEditDualSegment(${i}, ${j})"><div><span class="seg-val">(${dDy} / ${dDx})</span><span class="seg-type">(${escapeHtml(dSeg.type)})</span></div>${dSubs.length ? `<div class="seg-sub">${dSubs.join(' ｜ ')}</div>` : ''}</div>
-        <div class="seg-ops"><button onclick="setDualInsertAfter(${i}, ${j})">＋挿入</button><button onclick="moveDualSeg(${i}, ${j}, -1)" ${j === 0 ? 'disabled' : ''}>↑</button><button onclick="moveDualSeg(${i}, ${j}, 1)" ${j === brs.length - 1 ? 'disabled' : ''}>↓</button><button class="del-btn" onclick="removeDualSeg(${i}, ${j})">✕</button></div>
-      </div>`;
+    const isDT = formState.dualParentIdx === i, brs = seg.dualBranches || [];
+    out.push(`<div class="seg-card ${isEd ? 'editing' : ''} ${isIns ? 'insert-after' : ''} ${isDT ? 'dual-target' : ''}"><div class="seg-idx">${i + 1}</div><div class="seg-main" onclick="startEditSegment(${i})"><div><span class="seg-val">${fmtDyDisp(seg)} / ${escapeHtml(fmtNum(seg.dx))}</span><span class="seg-type">${escapeHtml(seg.type)}</span></div>${subs.length ? `<div class="seg-sub">${subs.join(' ｜ ')}</div>` : ''}</div><div class="seg-ops"><button class="${isDT ? 'active-dual' : (brs.length ? 'has-dual' : '')}" onclick="startDualFromSegment(${i})">${brs.length ? `二重(${brs.length})` : '二重'}</button><button onclick="setInsertAfter(${i})">＋挿入</button><button onclick="moveSeg(${i},-1)" ${i === 0 ? 'disabled' : ''}>↑</button><button onclick="moveSeg(${i},1)" ${i === list.length - 1 ? 'disabled' : ''}>↓</button><button class="del-btn" onclick="removeSeg(${i})">✕</button></div></div>`);
+    brs.forEach((d, j) => {
+      const ds = []; if (j === 0) ds.push(`#${i + 1}始点分岐`); if (d.hypNote) ds.push(escapeHtml(d.hypNote));
+      const dEd = isDT && formState.dualEditingIdx === j, dIns = isDT && formState.dualInsertAfterIdx === j;
+      out.push(`<div class="dual-card ${dEd ? 'editing' : ''} ${dIns ? 'insert-after' : ''}"><div class="dual-idx">↳二重${j + 1}</div><div class="seg-main" onclick="startEditDualSegment(${i},${j})"><div><span class="seg-val">(${fmtDyDisp(d)} / ${escapeHtml(fmtNum(d.dx))})</span><span class="seg-type">(${escapeHtml(d.type)})</span></div>${ds.length ? `<div class="seg-sub">${ds.join(' ｜ ')}</div>` : ''}</div><div class="seg-ops"><button onclick="setDualInsertAfter(${i},${j})">＋挿入</button><button onclick="moveDualSeg(${i},${j},-1)" ${j === 0 ? 'disabled' : ''}>↑</button><button onclick="moveDualSeg(${i},${j},1)" ${j === brs.length - 1 ? 'disabled' : ''}>↓</button><button class="del-btn" onclick="removeDualSeg(${i},${j})">✕</button></div></div>`);
     });
   });
-  box.innerHTML = html;
-  const activeCard = box.querySelector('.editing, .insert-after, .dual-target');
-  if (activeCard?.scrollIntoView) activeCard.scrollIntoView({ block: 'nearest' });
+  box.innerHTML = out.join('');
+  box.querySelector('.editing, .insert-after, .dual-target')?.scrollIntoView?.({ block: 'nearest' });
 }
-
 function renderChips() {
-  const cur = document.getElementById('inputType').value.trim();
-  const list = state.recentStructures.slice(0, 15);
-  document.getElementById('structChips').innerHTML = list.map((st, idx) => `<button type="button" class="chip ${cur === st ? 'selected' : ''}" onclick="selectChipByIdx(${idx})">${escapeHtml(st)}</button>`).join('');
+  const cur = getTypeVal().trim();
+  $('structChips').innerHTML = state.recentStructures.slice(0, 15).map((st, i) => `<button type="button" class="chip ${cur === st ? 'selected' : ''}" onclick="selectChipByIdx(${i})">${escapeHtml(st)}</button>`).join('');
 }
-
 function syncInputDisplay() {
-  document.getElementById('previewWrap').classList.toggle('dock-open', formState.dockOpen);
-  document.getElementById('editorArea').classList.toggle('dock-open', formState.dockOpen);
-  document.getElementById('dockCollapsedBar').style.display = formState.dockOpen ? 'none' : 'flex';
-  const dock = document.getElementById('inputDock');
-  dock.style.display = formState.dockOpen ? 'block' : 'none';
-  document.getElementById('structChipsWrap').classList.toggle('open', formState.dockOpen && formState.chipsOpen);
+  const open = formState.dockOpen, isDual = formState.dualParentIdx !== null, isHyp = formState.calcMode === 'hyp';
+  $('previewWrap').classList.toggle('dock-open', open);
+  $('editorArea').classList.toggle('dock-open', open);
+  $('dockCollapsedBar').style.display = open ? 'none' : 'flex';
+  const dock = $('inputDock'); dock.style.display = open ? 'block' : 'none'; dock.classList.toggle('dual-mode', isDual);
+  $('structChipsWrap').classList.toggle('open', open && formState.chipsOpen);
   syncTypeInputHighlight();
-
-  const isDual = formState.dualParentIdx !== null;
-  dock.classList.toggle('dual-mode', isDual);
-  const isHyp = formState.calcMode === 'hyp';
-  document.getElementById('btnModeNormal').classList.toggle('active', !isHyp);
-  document.getElementById('btnModeHyp').classList.toggle('active', isHyp);
-  document.getElementById('normalInputRow').style.display = isHyp ? 'none' : 'flex';
-  document.getElementById('hypInputSection').style.display = isHyp ? 'block' : 'none';
-
-  document.getElementById('valDx').textContent = formState.dxStr || '---';
-  document.getElementById('valDy').textContent = formState.dyStr || 'L';
-  document.getElementById('boxDx').classList.toggle('active', formState.focus === 'dx');
-  document.getElementById('boxDy').classList.toggle('active', formState.focus === 'dy');
-  document.getElementById('boxDx').classList.toggle('overwrite', formState.focus === 'dx' && formState.overwritePending && formState.dxStr !== '');
-  document.getElementById('boxDy').classList.toggle('overwrite', formState.focus === 'dy' && formState.overwritePending && formState.dyStr !== '' && formState.dyStr !== 'L');
-
-  document.getElementById('valHypL').textContent = formState.hypLStr || '---';
-  document.getElementById('lblHypSub').textContent = { dy: '高低差', dx: '水平', bu: '勾配分' }[formState.hypSubType] || '高低差';
-  document.getElementById('valHypSub').textContent = formState.hypSubStr || '---';
-  document.getElementById('boxHypL').classList.toggle('active', formState.focus === 'hypL');
-  document.getElementById('boxHypSub').classList.toggle('active', formState.focus === 'hypSub');
-  document.getElementById('boxHypL').classList.toggle('overwrite', formState.focus === 'hypL' && formState.overwritePending && formState.hypLStr !== '');
-  document.getElementById('boxHypSub').classList.toggle('overwrite', formState.focus === 'hypSub' && formState.overwritePending && formState.hypSubStr !== '' && formState.hypSubStr !== 'L');
-
+  $('btnModeNormal').classList.toggle('active', !isHyp); $('btnModeHyp').classList.toggle('active', isHyp);
+  $('normalInputRow').style.display = isHyp ? 'none' : 'flex'; $('hypInputSection').style.display = isHyp ? 'block' : 'none';
+  const setBox = (valId, boxId, val, fb, fk, allowOv) => {
+    $(valId).textContent = val || fb;
+    const b = $(boxId); b.classList.toggle('active', formState.focus === fk);
+    b.classList.toggle('overwrite', formState.focus === fk && formState.overwritePending && allowOv);
+  };
+  setBox('valDx','boxDx',formState.dxStr,'---','dx',formState.dxStr !== '');
+  setBox('valDy','boxDy',formState.dyStr,'L','dy',formState.dyStr !== '' && formState.dyStr !== 'L');
+  setBox('valHypL','boxHypL',formState.hypLStr,'---','hypL',formState.hypLStr !== '');
+  $('lblHypSub').textContent = { dy:'高低差', dx:'水平', bu:'勾配分' }[formState.hypSubType] || '高低差';
+  setBox('valHypSub','boxHypSub',formState.hypSubStr,'---','hypSub',formState.hypSubStr !== '' && formState.hypSubStr !== 'L');
   if (isHyp) {
-    const pEl = document.getElementById('hypCalcPreview');
-    if (formState.hypHint) {
-      pEl.style.color = '#b45309';
-      pEl.innerHTML = `<span>${escapeHtml(formState.hypHint)}</span>`;
-    } else {
-      const res = computeHypotenuseResult();
-      pEl.style.color = res.valid ? '#047857' : '#b45309';
-      pEl.innerHTML = `<span>${escapeHtml(res.msg)}</span>`;
-    }
+    const pEl = $('hypCalcPreview'), res = formState.hypHint ? { valid:false, msg:formState.hypHint } : computeHypotenuseResult();
+    pEl.style.color = res.valid ? '#047857' : '#b45309'; pEl.innerHTML = `<span>${escapeHtml(res.msg)}</span>`;
   }
-
-  const cBtn = document.getElementById('commitBtn'), ccBtn = document.getElementById('clearOrCancelBtn'), mLbl = document.getElementById('modeLabel');
+  const cBtn = $('commitBtn'), ccBtn = $('clearOrCancelBtn'), mLbl = $('modeLabel');
   cBtn.classList.toggle('dual-commit', isDual);
+  const setMode = (ml, ct, cct, cls) => { mLbl.textContent = ml; cBtn.textContent = ct; ccBtn.textContent = cct; ccBtn.className = cls; };
   if (isDual) {
     const pN = formState.dualParentIdx + 1;
-    if (formState.dualEditingIdx !== null) { mLbl.textContent = `二重編集中: #${pN} → 二重${formState.dualEditingIdx + 1}`; cBtn.textContent = '✓ 更新'; ccBtn.textContent = '取消'; ccBtn.className = 'op-cancel'; }
-    else if (formState.dualInsertAfterIdx !== null) { mLbl.textContent = `二重挿入: #${pN} → 二重${formState.dualInsertAfterIdx + 1}の後`; cBtn.textContent = '＋ 挿入'; ccBtn.textContent = '取消'; ccBtn.className = 'op-cancel'; }
-    else { mLbl.textContent = `二重追加（#${pN}始点から分岐）`; cBtn.textContent = '二重追加'; ccBtn.textContent = '終了'; ccBtn.className = 'op-cancel'; }
-  } else if (formState.editingIdx !== null) {
-    mLbl.textContent = `編集中: #${formState.editingIdx + 1} を修正`; cBtn.textContent = '✓ 更新'; ccBtn.textContent = '取消'; ccBtn.className = 'op-cancel';
-  } else if (formState.insertAfterIdx !== null) {
-    mLbl.textContent = `挿入: #${formState.insertAfterIdx + 1} の直後`; cBtn.textContent = '＋ 挿入'; ccBtn.textContent = '取消'; ccBtn.className = 'op-cancel';
-  } else {
-    mLbl.textContent = '新規追加（境界側から外側へ）'; cBtn.textContent = '追加'; ccBtn.textContent = 'クリア'; ccBtn.className = 'op-clear';
-  }
+    if (formState.dualEditingIdx !== null) setMode(`二重編集中: #${pN} → 二重${formState.dualEditingIdx + 1}`, '✓ 更新', '取消', 'op-cancel');
+    else if (formState.dualInsertAfterIdx !== null) setMode(`二重挿入: #${pN} → 二重${formState.dualInsertAfterIdx + 1}の後`, '＋ 挿入', '取消', 'op-cancel');
+    else setMode(`二重追加（#${pN}始点から分岐）`, '二重追加', '終了', 'op-cancel');
+  } else if (formState.editingIdx !== null) setMode(`編集中: #${formState.editingIdx + 1} を修正`, '✓ 更新', '取消', 'op-cancel');
+  else if (formState.insertAfterIdx !== null) setMode(`挿入: #${formState.insertAfterIdx + 1} の直後`, '＋ 挿入', '取消', 'op-cancel');
+  else setMode('新規追加（境界側から外側へ）', '追加', 'クリア', 'op-clear');
 }
-
-function handleClearOrCancel() {
-  endDirectTypeInput();
-  formState.chipsOpen = false;
-  formState.hypHint = '';
-  if (formState.dualParentIdx !== null || formState.editingIdx !== null || formState.insertAfterIdx !== null) cancelEdit();
-  else clearCurrentInput();
+function renderAll(fitMode = null) {
+  saveStateToLocal(); updateUndoButton(); renderSectionBar(); renderSideTabs(); renderItemList(); renderChips(); syncInputDisplay();
+  if (fitMode) scheduleFit(fitMode); else { clearPendingFrames(); renderPreview(); }
 }
-
-function renderAll() { saveStateToLocal(); updateUndoButton(); renderSectionBar(); renderSideTabs(); renderItemList(); renderChips(); syncInputDisplay(); renderPreview(); }
 
 function resetNewProject() {
   if (!confirm('現在の全断面データと現場名を消去して、新規の空現場を開始しますか？')) return;
   pushUndoSnapshot();
-  state = { projectName: '', activeSectionIdx: 0, activeSide: 'road', flipped: false, recentStructures: state.recentStructures, options: normalizeOptions(state.options), sections: [{ name: '断面1', road: [], private: [] }], layers: normalizeLayers(state.layers) };
-  applyOptionsToUI(); cancelEdit(); resetViewAuto(); renderAll();
+  state = { projectName:'', activeSectionIdx:0, activeSide:'road', flipped:false, recentStructures:state.recentStructures, options:normalizeOptions(state.options), sections:[{ name:'断面1', road:[], private:[] }], layers:normalizeLayers(state.layers) };
+  applyOptionsToUI(); cancelEdit(true); resetViewAuto(); renderAll();
 }
 function getNextSectionName() {
-  let maxNum = 0;
-  state.sections.forEach(s => {
-    const m = String(s.name || '').trim().match(/^断面(\d+)$/);
-    if (m) {
-      const n = parseInt(m[1], 10);
-      if (n > maxNum) maxNum = n;
-    }
-  });
-  return `断面${maxNum + 1}`;
+  let max = 0;
+  state.sections.forEach(s => { const m = String(s.name || '').trim().match(/^断面(\d+)$/); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+  return `断面${max + 1}`;
 }
-function selectSection(idx) { state.activeSectionIdx = idx; cancelEdit(); resetViewAuto(); renderAll(); }
-function addSection() {
-  const defaultName = getNextSectionName();
-  const nn = prompt('新規断面の名称を入力してください', defaultName);
+function createSection(isDup) {
+  const def = getNextSectionName(), nn = prompt(`${isDup ? '複製する' : '新規'}断面の名称を入力してください`, def);
   if (nn === null) return;
-  const name = nn.trim() || defaultName;
   pushUndoSnapshot();
-  state.sections.push({ name, road: [], private: [] });
-  state.activeSectionIdx = state.sections.length - 1;
-  cancelEdit(); resetViewAuto(); renderAll();
-}
-function duplicateSection() {
-  const defaultName = getNextSectionName();
-  const nn = prompt('複製する断面の名称を入力してください', defaultName);
-  if (nn === null) return;
-  const name = nn.trim() || defaultName;
-  pushUndoSnapshot();
-  const copy = JSON.parse(JSON.stringify(state.sections[state.activeSectionIdx]));
-  copy.name = name;
-  state.sections.push(copy);
-  state.activeSectionIdx = state.sections.length - 1;
-  cancelEdit(); resetViewAuto(); renderAll();
+  const sec = isDup ? JSON.parse(JSON.stringify(state.sections[state.activeSectionIdx])) : { road:[], private:[] };
+  sec.name = (nn.trim() || def).slice(0, 60);
+  state.sections.push(sec); state.activeSectionIdx = state.sections.length - 1;
+  cancelEdit(true); resetViewAuto(); renderAll();
 }
 function renameSection(idx = state.activeSectionIdx) {
-  const sec = state.sections[idx];
-  if (!sec) return;
-  const nn = prompt('断面名を入力してください', sec.name);
-  if (nn && nn.trim() && nn.trim() !== sec.name) {
-    pushUndoSnapshot();
-    sec.name = nn.trim();
-    renderAll();
-  }
+  const sec = state.sections[idx]; if (!sec) return;
+  const nn = prompt('断面名を入力してください', sec.name), t = nn ? nn.trim().slice(0, 60) : '';
+  if (t && t !== sec.name) { pushUndoSnapshot(); sec.name = t; renderAll(); }
 }
 function deleteSection() {
   if (state.sections.length <= 1 || !confirm('この断面を削除しますか？')) return;
-  pushUndoSnapshot(); state.sections.splice(state.activeSectionIdx, 1); state.activeSectionIdx = Math.max(0, state.activeSectionIdx - 1); cancelEdit(); resetViewAuto(); renderAll();
+  pushUndoSnapshot(); state.sections.splice(state.activeSectionIdx, 1); state.activeSectionIdx = Math.max(0, state.activeSectionIdx - 1);
+  cancelEdit(true); resetViewAuto(); renderAll();
 }
-function selectSide(side) { state.activeSide = side; cancelEdit(); resetViewAuto(); renderAll(); }
-function toggleFlip() { pushUndoSnapshot(); state.flipped = !state.flipped; resetViewAuto(); renderAll(); }
-function setFocusField(f) { endDirectTypeInput(); formState.chipsOpen = false; formState.hypHint = ''; formState.focus = f; formState.overwritePending = true; syncInputDisplay(); }
-function advanceFocus() { endDirectTypeInput(); formState.chipsOpen = false; formState.hypHint = ''; formState.focus = formState.calcMode === 'hyp' ? (formState.focus === 'hypL' ? 'hypSub' : 'hypL') : (formState.focus === 'dx' ? 'dy' : 'dx'); formState.overwritePending = true; syncInputDisplay(); }
+const selectSection = idx => { state.activeSectionIdx = idx; cancelEdit(true); resetViewAuto(); renderAll(); };
+const selectSide = side => { state.activeSide = side; cancelEdit(true); resetViewAuto(); renderAll(); };
+const toggleFlip = () => { pushUndoSnapshot(); state.flipped = !state.flipped; resetViewAuto(); renderAll(); };
+const setFocusField = f => { endDirectTypeInput(); Object.assign(formState, { chipsOpen:false, hypHint:'', focus:f, overwritePending:true }); syncInputDisplay(); };
+const advanceFocus = () => setFocusField(formState.calcMode === 'hyp' ? (formState.focus === 'hypL' ? 'hypSub' : 'hypL') : (formState.focus === 'dx' ? 'dy' : 'dx'));
 function selectChipByIdx(idx) {
-  const st = state.recentStructures[idx];
-  if (!st) return;
-  endDirectTypeInput();
-  document.getElementById('inputType').value = st; document.getElementById('inputTypeHyp').value = st;
-  formState.chipsOpen = false; formState.hypHint = '';
-  if (formState.calcMode === 'hyp' && formState.hypLStr === '') formState.focus = 'hypL';
-  if (formState.calcMode !== 'hyp' && formState.dxStr === '') formState.focus = 'dx';
-  formState.overwritePending = true; renderChips(); syncInputDisplay(); renderPreview();
+  const st = state.recentStructures[idx]; if (!st) return;
+  endDirectTypeInput(); setTypeVal(st);
+  Object.assign(formState, { chipsOpen:false, hypHint:'', overwritePending:true });
+  if (formState.calcMode === 'hyp' && !formState.hypLStr) formState.focus = 'hypL';
+  if (formState.calcMode !== 'hyp' && !formState.dxStr) formState.focus = 'dx';
+  renderChips(); syncInputDisplay(); schedulePreview();
 }
-function onTypeInputChange() { document.getElementById('inputTypeHyp').value = document.getElementById('inputType').value; renderChips(); renderPreview(); }
-
 function appendUnsignedDigits(cur, ch) {
   if (ch === '.' && cur.includes('.')) return cur;
-  const digitsLen = cur.replace(/^[+-]/, '').length;
-  if (digitsLen >= MAX_NUM_INPUT_LEN) return cur;
+  if (cur.replace(/^[+-]/, '').length >= MAX_NUM_INPUT_LEN) return cur;
   if ((cur === '' || cur === '+' || cur === '-') && ch === '.') return `${cur}0.`;
-  if (cur === '0' || cur === '+0' || cur === '-0') {
-    if (ch === '0') return `${cur}.`;
-    if (ch !== '.') return `${cur.slice(0, -1)}${ch}`;
-    return `${cur}.`;
-  }
+  if (cur === '0' || cur === '+0' || cur === '-0') return ch === '0' ? `${cur}.` : (ch !== '.' ? `${cur.slice(0, -1)}${ch}` : `${cur}.`);
   return cur + ch;
 }
-
 function pressKey(ch) {
-  endDirectTypeInput();
-  formState.chipsOpen = false;
-  formState.hypHint = '';
+  endDirectTypeInput(); formState.chipsOpen = false; formState.hypHint = '';
   const f = formState.focus;
   if (f === 'dx' || f === 'hypL') {
     const k = f === 'dx' ? 'dxStr' : 'hypLStr';
-    if (formState.overwritePending) { formState[k] = ch === '.' ? '0.' : ch; formState.overwritePending = false; }
-    else formState[k] = appendUnsignedDigits(formState[k], ch);
+    if (formState.overwritePending) { formState[k] = ch === '.' ? '0.' : ch; formState.overwritePending = false; } else formState[k] = appendUnsignedDigits(formState[k], ch);
   } else if (f === 'dy') {
     if (formState.overwritePending) { formState.dyStr = ch === '.' ? '+0.' : '+' + ch; formState.overwritePending = false; }
-    else {
-      if (formState.dyStr === 'L' || formState.dyStr === '') formState.dyStr = '+';
-      formState.dyStr = appendUnsignedDigits(formState.dyStr, ch);
-    }
+    else { if (formState.dyStr === 'L' || !formState.dyStr) formState.dyStr = '+'; formState.dyStr = appendUnsignedDigits(formState.dyStr, ch); }
   } else if (f === 'hypSub') {
     const isDy = formState.hypSubType === 'dy';
-    if (formState.overwritePending) {
-      formState.hypSubStr = isDy ? (ch === '.' ? '+0.' : '+' + ch) : (ch === '.' ? '0.' : ch);
-      formState.overwritePending = false;
-    } else {
-      if (formState.hypSubStr === 'L' || (isDy && formState.hypSubStr === '')) formState.hypSubStr = isDy ? '+' : '';
-      formState.hypSubStr = appendUnsignedDigits(formState.hypSubStr, ch);
-    }
+    if (formState.overwritePending) { formState.hypSubStr = isDy ? (ch === '.' ? '+0.' : '+' + ch) : (ch === '.' ? '0.' : ch); formState.overwritePending = false; }
+    else { if (formState.hypSubStr === 'L' || (isDy && !formState.hypSubStr)) formState.hypSubStr = isDy ? '+' : ''; formState.hypSubStr = appendUnsignedDigits(formState.hypSubStr, ch); }
   }
-  syncInputDisplay(); renderPreview();
+  syncInputDisplay(); schedulePreview();
 }
-
 function pressSpecial(sp) {
-  endDirectTypeInput();
-  formState.chipsOpen = false;
+  endDirectTypeInput(); formState.chipsOpen = false;
   const isH = formState.calcMode === 'hyp', k = isH ? 'hypSubStr' : 'dyStr';
   if (sp === 'L') {
-    if (isH && formState.hypSubType !== 'dy') {
-      formState.hypHint = 'L(0)は「高低差」モードで使用できます（高⇔水⇔分で切替）';
-      formState.focus = 'hypSub';
-      syncInputDisplay();
-      return;
-    }
-    formState.hypHint = '';
-    formState[k] = 'L'; formState.focus = isH ? 'hypSub' : 'dy'; formState.overwritePending = true;
+    if (isH && formState.hypSubType !== 'dy') { formState.hypHint = 'L(0)は「高低差」モードで使用できます（高⇔水⇔分で切替）'; formState.focus = 'hypSub'; syncInputDisplay(); return; }
+    formState.hypHint = ''; formState[k] = 'L'; formState.focus = isH ? 'hypSub' : 'dy'; formState.overwritePending = true;
   } else {
-    formState.hypHint = '';
-    formState.focus = isH ? 'hypSub' : 'dy';
-    if (formState.overwritePending || formState[k] === 'L' || formState[k] === '') { formState[k] = sp; formState.overwritePending = false; }
-    else if (/^[+-]/.test(formState[k])) formState[k] = sp + formState[k].slice(1);
-    else formState[k] = sp + formState[k];
+    formState.hypHint = ''; formState.focus = isH ? 'hypSub' : 'dy';
+    if (formState.overwritePending || formState[k] === 'L' || !formState[k]) { formState[k] = sp; formState.overwritePending = false; }
+    else formState[k] = /^[+-]/.test(formState[k]) ? sp + formState[k].slice(1) : sp + formState[k];
   }
-  syncInputDisplay(); renderPreview();
+  syncInputDisplay(); schedulePreview();
 }
-
 function pressQuickDx(val) {
-  endDirectTypeInput();
-  formState.chipsOpen = false;
-  formState.hypHint = '';
-  if (formState.calcMode === 'hyp') {
-    formState.hypSubType = 'dx';
-    formState.hypSubStr = val;
-    formState.focus = formState.hypLStr === '' ? 'hypL' : 'hypSub';
-    formState.overwritePending = true;
-  } else {
-    formState.dxStr = val; formState.focus = 'dy'; formState.overwritePending = true;
-  }
-  syncInputDisplay(); renderPreview();
+  endDirectTypeInput(); formState.chipsOpen = false; formState.hypHint = '';
+  if (formState.calcMode === 'hyp') Object.assign(formState, { hypSubType:'dx', hypSubStr:val, focus:formState.hypLStr ? 'hypSub' : 'hypL', overwritePending:true });
+  else Object.assign(formState, { dxStr:val, focus:'dy', overwritePending:true });
+  syncInputDisplay(); schedulePreview();
 }
-
 function pressBackspace() {
-  endDirectTypeInput();
-  formState.chipsOpen = false; formState.hypHint = ''; formState.overwritePending = false;
-  const f = formState.focus;
-  if (f === 'dx') formState.dxStr = formState.dxStr.slice(0, -1);
-  else if (f === 'dy') formState.dyStr = formState.dyStr === 'L' ? '' : formState.dyStr.slice(0, -1);
-  else if (f === 'hypL') formState.hypLStr = formState.hypLStr.slice(0, -1);
-  else if (f === 'hypSub') formState.hypSubStr = formState.hypSubStr === 'L' ? '' : formState.hypSubStr.slice(0, -1);
-  syncInputDisplay(); renderPreview();
+  endDirectTypeInput(); formState.chipsOpen = false; formState.hypHint = ''; formState.overwritePending = false;
+  const f = formState.focus, k = { dx:'dxStr', dy:'dyStr', hypL:'hypLStr', hypSub:'hypSubStr' }[f];
+  if (k) formState[k] = ((f === 'dy' || f === 'hypSub') && formState[k] === 'L') ? '' : formState[k].slice(0, -1);
+  syncInputDisplay(); schedulePreview();
 }
-
-function clearCurrentInput() {
-  endDirectTypeInput();
-  Object.assign(formState, { chipsOpen: false, hypHint: '', dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
-  document.getElementById('inputType').value = ''; document.getElementById('inputTypeHyp').value = '';
-  renderChips(); syncInputDisplay(); renderPreview();
+function clearCurrentInput() { endDirectTypeInput(); resetForm({ chipsOpen:false }, true); setTypeVal(''); renderChips(); syncInputDisplay(); schedulePreview(); }
+function handleClearOrCancel() {
+  endDirectTypeInput(); formState.chipsOpen = false; formState.hypHint = '';
+  if (formState.dualParentIdx !== null || formState.editingIdx !== null || formState.insertAfterIdx !== null) cancelEdit(); else clearCurrentInput();
 }
 
 function parseFormSegment() {
-  const type = (document.getElementById('inputType').value || '').trim().slice(0, 80) || '構造物';
+  const type = getTypeVal().trim().slice(0, 80) || '構造物';
   if (formState.calcMode === 'hyp') {
-    const res = computeHypotenuseResult();
-    if (!res.valid) { alert(res.msg); return null; }
-    return { dx: res.dx, dyType: res.dyType, dyVal: res.dyVal, type, hypNote: res.hypNote };
+    const r = computeHypotenuseResult(); if (!r.valid) { alert(r.msg); return null; }
+    return { dx:r.dx, dyType:r.dyType, dyVal:r.dyVal, type, hypNote:r.hypNote };
   }
   const rawDx = normalizeAsciiNumStr(formState.dxStr);
-  if (rawDx === '') { alert('水平距離を入力してください（垂直立ち上がりは「水平0」をタップ）'); return null; }
+  if (!rawDx) { alert('水平距離を入力してください（垂直立ち上がりは「水平0」をタップ）'); return null; }
   if (!isValidUnsignedNumStr(rawDx)) { alert('水平距離を正しく入力してください'); return null; }
-  const rawDxNum = parseFloat(rawDx);
-  if (!Number.isFinite(rawDxNum) || rawDxNum < 0) { alert('水平距離を正しく入力してください'); return null; }
-  if (rawDxNum > MAX_ABS_DIM) { alert(`水平距離は${MAX_ABS_DIM}m以下で入力してください`); return null; }
-  const dx = round3(rawDxNum);
-
+  const dxN = parseFloat(rawDx);
+  if (!Number.isFinite(dxN) || dxN < 0) { alert('水平距離を正しく入力してください'); return null; }
+  if (dxN > MAX_ABS_DIM) { alert(`水平距離は${MAX_ABS_DIM}m以下で入力してください`); return null; }
+  const dx = round3(dxN);
   let dyType = 'L', dyVal = 0;
   const rawDy = normalizeAsciiNumStr(formState.dyStr || 'L').toUpperCase();
   if (rawDy !== 'L' && rawDy !== '' && rawDy !== '+' && rawDy !== '-') {
     if (!isValidSignedNumStr(rawDy)) { alert('高低差を正しく入力してください'); return null; }
     dyType = rawDy.startsWith('-') ? '-' : '+';
-    const rawDyNum = Math.abs(parseFloat(rawDy.replace(/^[+-]/, '')));
-    if (!Number.isFinite(rawDyNum)) { alert('高低差を正しく入力してください'); return null; }
-    if (rawDyNum > MAX_ABS_DIM) { alert(`高低差は${MAX_ABS_DIM}m以下で入力してください`); return null; }
-    dyVal = round3(rawDyNum);
-    if (dyVal === 0) dyType = 'L';
+    const dyN = Math.abs(parseFloat(rawDy.replace(/^[+-]/, '')));
+    if (!Number.isFinite(dyN)) { alert('高低差を正しく入力してください'); return null; }
+    if (dyN > MAX_ABS_DIM) { alert(`高低差は${MAX_ABS_DIM}m以下で入力してください`); return null; }
+    dyVal = round3(dyN); if (!dyVal) dyType = 'L';
   }
-  if (dx === 0 && dyVal === 0) {
-    alert('水平距離と高低差がともに0（ゼロ長区間）のため登録できません');
-    return null;
-  }
+  if (!dx && !dyVal) { alert('水平距離と高低差がともに0（ゼロ長区間）のため登録できません'); return null; }
   return { dx, dyType, dyVal, type };
 }
-
+function keepHypNoteIfUnchanged(prev, next) {
+  if (formState.calcMode !== 'hyp' && prev.hypNote && prev.dx === next.dx && prev.dyType === next.dyType && prev.dyVal === next.dyVal) next.hypNote = prev.hypNote;
+}
 function commitSegment() {
-  endDirectTypeInput();
-  formState.chipsOpen = false;
-  formState.hypHint = '';
-  const seg = parseFormSegment();
-  if (!seg) return;
-  const sec = state.sections[state.activeSectionIdx];
-  if (!sec || !Array.isArray(sec[state.activeSide])) return;
-  const list = sec[state.activeSide];
+  endDirectTypeInput(); formState.chipsOpen = false; formState.hypHint = '';
+  const seg = parseFormSegment(); if (!seg) return;
+  const list = state.sections[state.activeSectionIdx]?.[state.activeSide]; if (!Array.isArray(list)) return;
   if (formState.dualParentIdx !== null) {
     const pSeg = list[formState.dualParentIdx];
-    if (!pSeg) {
-      alert('分岐元の親区間が見つかりません。編集をキャンセルします。');
-      cancelEdit();
-      return;
-    }
+    if (!pSeg) { alert('分岐元の親区間が見つかりません。編集をキャンセルします。'); cancelEdit(); return; }
     pushUndoSnapshot(); promoteRecentStructure(seg.type);
     if (!Array.isArray(pSeg.dualBranches)) pSeg.dualBranches = [];
-    if (formState.dualEditingIdx !== null && pSeg.dualBranches[formState.dualEditingIdx]) {
-      const prevSeg = pSeg.dualBranches[formState.dualEditingIdx];
-      if (formState.calcMode !== 'hyp' && prevSeg.hypNote) seg.hypNote = prevSeg.hypNote;
-      pSeg.dualBranches[formState.dualEditingIdx] = seg;
-      formState.dualEditingIdx = null;
-    } else if (formState.dualInsertAfterIdx !== null && formState.dualInsertAfterIdx >= 0 && formState.dualInsertAfterIdx < pSeg.dualBranches.length) {
-      pSeg.dualBranches.splice(formState.dualInsertAfterIdx + 1, 0, seg);
-      formState.dualInsertAfterIdx = null;
-    } else {
-      formState.dualEditingIdx = null;
-      formState.dualInsertAfterIdx = null;
-      pSeg.dualBranches.push(seg);
-    }
+    const brs = pSeg.dualBranches;
+    if (formState.dualEditingIdx !== null && brs[formState.dualEditingIdx]) {
+      keepHypNoteIfUnchanged(brs[formState.dualEditingIdx], seg); brs[formState.dualEditingIdx] = seg; formState.dualEditingIdx = null;
+    } else if (formState.dualInsertAfterIdx !== null && formState.dualInsertAfterIdx >= 0 && formState.dualInsertAfterIdx < brs.length) {
+      brs.splice(formState.dualInsertAfterIdx + 1, 0, seg); formState.dualInsertAfterIdx = null;
+    } else { formState.dualEditingIdx = formState.dualInsertAfterIdx = null; brs.push(seg); }
   } else {
-    pushUndoSnapshot(); promoteRecentStructure(seg.type);
-    seg.dualBranches = [];
+    pushUndoSnapshot(); promoteRecentStructure(seg.type); seg.dualBranches = [];
     if (formState.editingIdx !== null && list[formState.editingIdx]) {
-      const prevSeg = list[formState.editingIdx];
-      seg.dualBranches = Array.isArray(prevSeg.dualBranches) ? prevSeg.dualBranches : [];
-      if (formState.calcMode !== 'hyp' && prevSeg.hypNote) seg.hypNote = prevSeg.hypNote;
-      list[formState.editingIdx] = seg;
-      formState.editingIdx = null;
+      const prev = list[formState.editingIdx];
+      seg.dualBranches = Array.isArray(prev.dualBranches) ? prev.dualBranches : [];
+      keepHypNoteIfUnchanged(prev, seg); list[formState.editingIdx] = seg; formState.editingIdx = null;
     } else if (formState.insertAfterIdx !== null && formState.insertAfterIdx >= 0 && formState.insertAfterIdx < list.length) {
-      list.splice(formState.insertAfterIdx + 1, 0, seg);
-      formState.insertAfterIdx = null;
-    } else {
-      formState.editingIdx = null;
-      formState.insertAfterIdx = null;
-      list.push(seg);
-    }
+      list.splice(formState.insertAfterIdx + 1, 0, seg); formState.insertAfterIdx = null;
+    } else { formState.editingIdx = formState.insertAfterIdx = null; list.push(seg); }
   }
-  Object.assign(formState, { dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', hypHint: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
-  if (seg.type && seg.type !== '構造物') { document.getElementById('inputType').value = seg.type; document.getElementById('inputTypeHyp').value = seg.type; }
+  Object.assign(formState, { dxStr:'', dyStr:'L', hypLStr:'', hypSubStr:'', hypHint:'', focus:formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending:true });
+  if (seg.type && seg.type !== '構造物') setTypeVal(seg.type);
   resetViewAuto(); renderAll();
-  if (formState.dualParentIdx === null) { const el = document.getElementById('itemList'); el.scrollTop = el.scrollHeight; }
+  if (formState.dualParentIdx === null) { const el = $('itemList'); el.scrollTop = el.scrollHeight; }
 }
 
+function loadSegToEdit(seg, ov) {
+  endDirectTypeInput();
+  resetForm({ dockOpen:true, calcMode:'normal', dxStr:String(round3(seg.dx)), dyStr:seg.dyType === 'L' ? 'L' : `${seg.dyType}${round3(seg.dyVal)}`, focus:'dx', ...ov });
+  setTypeVal(seg.type); renderAll('auto');
+}
 function startDualFromSegment(pIdx) {
-  endDirectTypeInput();
-  const seg = state.sections[state.activeSectionIdx][state.activeSide][pIdx];
-  if (!seg) return;
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, hypHint: '', dualParentIdx: pIdx, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
-  document.getElementById('inputType').value = seg.type || ''; document.getElementById('inputTypeHyp').value = seg.type || '';
-  viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
+  const seg = state.sections[state.activeSectionIdx][state.activeSide][pIdx]; if (!seg) return;
+  endDirectTypeInput(); resetForm({ dockOpen:true, dualParentIdx:pIdx }, true); setTypeVal(seg.type || ''); renderAll('auto');
 }
-function startEditSegment(idx) {
-  endDirectTypeInput();
-  const seg = state.sections[state.activeSectionIdx][state.activeSide][idx];
-  if (!seg) return;
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, hypHint: '', calcMode: 'normal', dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: idx, insertAfterIdx: null, dxStr: String(round3(seg.dx)), dyStr: seg.dyType === 'L' ? 'L' : `${seg.dyType}${round3(seg.dyVal)}`, focus: 'dx', overwritePending: true });
-  document.getElementById('inputType').value = seg.type; document.getElementById('inputTypeHyp').value = seg.type;
-  viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
-}
-function startEditDualSegment(pIdx, dIdx) {
-  endDirectTypeInput();
-  const dSeg = state.sections[state.activeSectionIdx][state.activeSide][pIdx]?.dualBranches?.[dIdx];
-  if (!dSeg) return;
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, hypHint: '', calcMode: 'normal', dualParentIdx: pIdx, dualEditingIdx: dIdx, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, dxStr: String(round3(dSeg.dx)), dyStr: dSeg.dyType === 'L' ? 'L' : `${dSeg.dyType}${round3(dSeg.dyVal)}`, focus: 'dx', overwritePending: true });
-  document.getElementById('inputType').value = dSeg.type; document.getElementById('inputTypeHyp').value = dSeg.type;
-  viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
-}
-function setInsertAfter(idx) {
-  endDirectTypeInput();
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, hypHint: '', dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, insertAfterIdx: formState.insertAfterIdx === idx ? null : idx, editingIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
-  viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
-}
-function setDualInsertAfter(pIdx, dIdx) {
-  endDirectTypeInput();
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, hypHint: '', dualParentIdx: pIdx, dualInsertAfterIdx: (formState.dualParentIdx === pIdx && formState.dualInsertAfterIdx === dIdx) ? null : dIdx, dualEditingIdx: null, editingIdx: null, insertAfterIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
-  viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
-}
-function cancelEdit() {
-  endDirectTypeInput();
-  Object.assign(formState, { chipsOpen: false, hypHint: '', editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
-  renderAll();
-}
-function moveSeg(idx, delta) {
-  const list = state.sections[state.activeSectionIdx][state.activeSide], t = idx + delta;
+const startEditSegment = i => { const s = state.sections[state.activeSectionIdx][state.activeSide][i]; if (s) loadSegToEdit(s, { editingIdx:i }); };
+const startEditDualSegment = (p, d) => { const s = state.sections[state.activeSectionIdx][state.activeSide][p]?.dualBranches?.[d]; if (s) loadSegToEdit(s, { dualParentIdx:p, dualEditingIdx:d }); };
+const setInsertAfter = i => { endDirectTypeInput(); resetForm({ dockOpen:true, insertAfterIdx:formState.insertAfterIdx === i ? null : i }, true); renderAll('auto'); };
+const setDualInsertAfter = (p, d) => { endDirectTypeInput(); resetForm({ dockOpen:true, dualParentIdx:p, dualInsertAfterIdx:(formState.dualParentIdx === p && formState.dualInsertAfterIdx === d) ? null : d }, true); renderAll('auto'); };
+function cancelEdit(skipRender = false) { endDirectTypeInput(); resetForm({}, true); if (!skipRender) renderAll(); }
+function moveSeg(i, d) {
+  const list = state.sections[state.activeSectionIdx][state.activeSide], t = i + d;
   if (t < 0 || t >= list.length) return;
-  pushUndoSnapshot(); [list[idx], list[t]] = [list[t], list[idx]]; cancelEdit(); resetViewAuto(); renderAll();
+  pushUndoSnapshot(); [list[i], list[t]] = [list[t], list[i]]; cancelEdit(true); resetViewAuto(); renderAll();
 }
-function removeSeg(idx) {
-  const list = state.sections[state.activeSectionIdx][state.activeSide], target = list[idx];
-  if (!target) return;
-  if (target.dualBranches?.length > 0 && !confirm(`区間 #${idx + 1} には二重断面（${target.dualBranches.length}区間）が含まれています。削除しますか？`)) return;
-  pushUndoSnapshot(); list.splice(idx, 1); cancelEdit(); resetViewAuto(); renderAll();
+function removeSeg(i) {
+  const list = state.sections[state.activeSectionIdx][state.activeSide], tg = list[i]; if (!tg) return;
+  if (tg.dualBranches?.length && !confirm(`区間 #${i + 1} には二重断面（${tg.dualBranches.length}区間）が含まれています。削除しますか？`)) return;
+  pushUndoSnapshot(); list.splice(i, 1); cancelEdit(true); resetViewAuto(); renderAll();
 }
-function moveDualSeg(pIdx, dIdx, delta) {
-  const brs = state.sections[state.activeSectionIdx][state.activeSide][pIdx]?.dualBranches, t = dIdx + delta;
+function moveDualSeg(p, d, delta) {
+  const brs = state.sections[state.activeSectionIdx][state.activeSide][p]?.dualBranches, t = d + delta;
   if (!brs || t < 0 || t >= brs.length) return;
-  pushUndoSnapshot(); [brs[dIdx], brs[t]] = [brs[t], brs[dIdx]]; formState.dualEditingIdx = null; formState.dualInsertAfterIdx = null; resetViewAuto(); renderAll();
+  pushUndoSnapshot(); [brs[d], brs[t]] = [brs[t], brs[d]]; formState.dualEditingIdx = formState.dualInsertAfterIdx = null; resetViewAuto(); renderAll();
 }
-function removeDualSeg(pIdx, dIdx) {
-  const brs = state.sections[state.activeSectionIdx][state.activeSide][pIdx]?.dualBranches;
-  if (!brs) return;
-  pushUndoSnapshot(); brs.splice(dIdx, 1); formState.dualEditingIdx = null; formState.dualInsertAfterIdx = null; resetViewAuto(); renderAll();
+function removeDualSeg(p, d) {
+  const brs = state.sections[state.activeSectionIdx][state.activeSide][p]?.dualBranches; if (!brs) return;
+  pushUndoSnapshot(); brs.splice(d, 1); formState.dualEditingIdx = formState.dualInsertAfterIdx = null; resetViewAuto(); renderAll();
 }
 
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+const closeModal = id => $(id).classList.remove('open');
 function exportJSON() {
-  const proj = sanitizeFileBaseName(state.projectName), dt = new Date().toISOString().slice(0, 10);
-  const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = proj ? `${proj}_road_boundary_${dt}.json` : `road_boundary_${dt}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  const p = sanitizeFileBaseName(state.projectName), dt = new Date().toISOString().slice(0, 10);
+  triggerBlobDownload(JSON.stringify(state, null, 2), p ? `${p}_road_boundary_${dt}.json` : `road_boundary_${dt}.json`, 'application/json');
 }
 function importJSON(e) {
   const file = e.target.files?.[0]; if (!file) return;
   const r = new FileReader();
-  r.onerror = () => { alert('JSONファイルの読み込みに失敗しました'); };
+  r.onerror = () => alert('JSONファイルの読み込みに失敗しました');
   r.onload = ev => {
     try {
-      const p = JSON.parse(ev.target.result);
-      const stats = { droppedSegs: 0 };
-      const normalized = normalizeLoadedData(p, createDefaultState(), stats);
-      if (!normalized) { alert('有効な断面データが見つかりませんでした'); return; }
-      const warnSuffix = stats.droppedSegs > 0 ? `\n（※不正な形式の区間 ${stats.droppedSegs} 件は除外されます）` : '';
-      if (!confirm(`現在のデータを上書きしてJSONファイルを読み込みますか？${warnSuffix}`)) return;
-      pushUndoSnapshot();
-      state = normalized;
-      state.activeSectionIdx = 0;
-      applyOptionsToUI();
-      viewTransform.mode = formState.dockOpen ? 'auto' : 'fit';
-      viewTransform.initialized = false;
-      cancelEdit();
+      const stats = { droppedSegs: 0 }, norm = normalizeLoadedData(JSON.parse(ev.target.result), createDefaultState(), stats);
+      if (!norm) { alert('有効な断面データが見つかりませんでした'); return; }
+      const warn = stats.droppedSegs ? `\n（※不正な形式の区間 ${stats.droppedSegs} 件は除外されます）` : '';
+      if (!confirm(`現在のデータを上書きしてJSONファイルを読み込みますか？${warn}`)) return;
+      pushUndoSnapshot(); state = norm; state.activeSectionIdx = 0; applyOptionsToUI();
+      cancelEdit(true); renderAll(formState.dockOpen ? 'auto' : 'fit');
     } catch (err) { alert('JSONファイルの読み込みに失敗しました'); }
   };
   r.readAsText(file); e.target.value = '';
 }
-
-function sanitizeLayerName(name, fb) { return String(name || '').replace(/[<>\\\/":;?*|,=\s']/g, '_').replace(/^_+|_+$/g, '') || fb; }
 function renderLayerSettings() {
-  document.getElementById('layerSettings').innerHTML = state.layers.map((ly, idx) => `
-    <div class="layer-card">
-      <input type="checkbox" ${ly.enabled ? 'checked' : ''} onchange="state.layers[${idx}].enabled = this.checked; saveStateToLocal();">
-      <div style="font-size:11px; font-weight:700;">${escapeHtml(DEFAULT_LAYER_LABELS[ly.key] || ly.label)}</div>
-      <input type="text" value="${escapeHtml(ly.name)}" onchange="state.layers[${idx}].name = this.value; saveStateToLocal();">
-    </div>`).join('');
+  $('layerSettings').innerHTML = state.layers.map((ly, i) => `<div class="layer-card"><input type="checkbox" ${ly.enabled ? 'checked' : ''} onchange="state.layers[${i}].enabled=this.checked;saveStateToLocal()"><div style="font-size:11px;font-weight:700">${escapeHtml(DEFAULT_LAYER_LABELS[ly.key] || ly.label)}</div><input type="text" maxlength="80" value="${escapeHtml(ly.name)}" onchange="state.layers[${i}].name=this.value.slice(0,80);saveStateToLocal()"></div>`).join('');
 }
 function openExportModal() {
-  applyOptionsToUI();
-  document.getElementById('exportModalTitle').textContent = `DXF出力・共有（全${state.sections.length}断面）`;
-  renderLayerSettings();
-  document.getElementById('exportModal').classList.add('open');
+  applyOptionsToUI(); $('exportModalTitle').textContent = `DXF出力・共有（全${state.sections.length}断面）`;
+  renderLayerSettings(); $('exportModal').classList.add('open');
 }
 
 function buildDXFContent() {
   const txtH = state.options.textHeight || 0.12, outBnd = state.options.boundaryLine, outSL = state.options.sideLabels !== false, arrSz = txtH * 0.70;
-  const lMap = {}, usedLayerNames = new Set(['0']);
+  const lMap = {}, used = new Set(['0']);
   state.layers.forEach((l, i) => {
-    let safeName = sanitizeLayerName(l.name, `LAYER_${i + 1}`);
-    if (l.enabled) {
-      const base = safeName;
-      let suffix = 2;
-      while (usedLayerNames.has(safeName.toUpperCase())) {
-        safeName = `${base}_${suffix++}`;
-      }
-      usedLayerNames.add(safeName.toUpperCase());
-    }
-    lMap[l.key] = { ...l, safeName, fixedAci: FIXED_CAD_COLORS[l.key]?.aci || 7 };
+    let sn = sanitizeLayerName(l.name, `LAYER_${i + 1}`);
+    if (l.enabled) { const base = sn; let k = 2; while (used.has(sn.toUpperCase())) sn = `${base}_${k++}`; used.add(sn.toUpperCase()); }
+    lMap[l.key] = { ...l, safeName: sn, fixedAci: FIXED_CAD_COLORS[l.key]?.aci || 7 };
   });
-  const enabledLayers = Object.values(lMap).filter(ly => ly.enabled);
-  const lines = [], add = (c, v) => { lines.push(String(c), String(v)); };
-
-  add(0,'SECTION'); add(2,'HEADER'); add(9,'$ACADVER'); add(1,'AC1009'); add(9,'$INSUNITS'); add(70,6);
-  add(9,'$DIMTXT'); add(40,txtH.toFixed(4)); add(9,'$DIMASZ'); add(40,arrSz.toFixed(4)); add(9,'$DIMEXO'); add(40,(txtH*0.3).toFixed(4));
-  add(9,'$DIMEXE'); add(40,(txtH*0.4).toFixed(4)); add(9,'$DIMGAP'); add(40,(txtH*0.25).toFixed(4)); add(9,'$DIMDEC'); add(70,2); add(0,'ENDSEC');
-
-  add(0,'SECTION'); add(2,'TABLES');
-  add(0,'TABLE'); add(2,'LTYPE'); add(70,3);
-  add(0,'LTYPE'); add(2,'CONTINUOUS'); add(70,0); add(3,'Solid line'); add(72,65); add(73,0); add(40,'0.0');
-  add(0,'LTYPE'); add(2,'CENTER'); add(70,0); add(3,'____ _ ____'); add(72,65); add(73,4); add(40,'0.5000'); add(49,'0.3000'); add(49,'-0.0750'); add(49,'0.0500'); add(49,'-0.0750');
-  add(0,'LTYPE'); add(2,'DASHED'); add(70,0); add(3,'__ __ __ __'); add(72,65); add(73,2); add(40,'0.1600'); add(49,'0.1000'); add(49,'-0.0600');
-  add(0,'ENDTAB');
-
-  add(0,'TABLE'); add(2,'LAYER'); add(70,enabledLayers.length + 1);
-  add(0,'LAYER'); add(2,'0'); add(70,0); add(62,7); add(6,'CONTINUOUS');
-  for (const ly of enabledLayers) { add(0,'LAYER'); add(2,ly.safeName); add(70,0); add(62,ly.fixedAci); add(6,'CONTINUOUS'); }
-  add(0,'ENDTAB');
-
-  add(0,'TABLE'); add(2,'DIMSTYLE'); add(70,1);
-  add(0,'DIMSTYLE'); add(2,'STANDARD'); add(70,0); add(40,1.0); add(41,arrSz.toFixed(4)); add(42,(txtH*0.3).toFixed(4)); add(44,(txtH*0.4).toFixed(4)); add(140,txtH.toFixed(4)); add(271,2);
-  add(0,'ENDTAB'); add(0,'ENDSEC');
+  const enLayers = Object.values(lMap).filter(l => l.enabled), lines = [], add = (c, v) => lines.push(c, v);
+  const seq = arr => { for (let i = 0; i < arr.length; i += 2) add(arr[i], arr[i + 1]); };
+  seq([0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1009',9,'$INSUNITS',70,6,9,'$DIMTXT',40,f4(txtH),9,'$DIMASZ',40,f4(arrSz),9,'$DIMEXO',40,f4(txtH*0.3),9,'$DIMEXE',40,f4(txtH*0.4),9,'$DIMGAP',40,f4(txtH*0.25),9,'$DIMDEC',70,2,0,'ENDSEC']);
+  seq([0,'SECTION',2,'TABLES',0,'TABLE',2,'LTYPE',70,3,
+    0,'LTYPE',2,'CONTINUOUS',70,0,3,'Solid line',72,65,73,0,40,'0.0',
+    0,'LTYPE',2,'CENTER',70,0,3,'____ _ ____',72,65,73,4,40,'0.5000',49,'0.3000',49,'-0.0750',49,'0.0500',49,'-0.0750',
+    0,'LTYPE',2,'DASHED',70,0,3,'__ __ __ __',72,65,73,2,40,'0.1600',49,'0.1000',49,'-0.0600',0,'ENDTAB',
+    0,'TABLE',2,'LAYER',70,enLayers.length + 1,0,'LAYER',2,'0',70,0,62,7,6,'CONTINUOUS']);
+  for (const ly of enLayers) seq([0,'LAYER',2,ly.safeName,70,0,62,ly.fixedAci,6,'CONTINUOUS']);
+  seq([0,'ENDTAB',0,'TABLE',2,'DIMSTYLE',70,1,0,'DIMSTYLE',2,'STANDARD',70,0,40,1.0,41,f4(arrSz),42,f4(txtH*0.3),44,f4(txtH*0.4),140,f4(txtH),271,2,0,'ENDTAB',0,'ENDSEC']);
 
   const dimBlks = [], ents = []; let dimCnt = 1;
   const pushLn = (ly, x1, y1, x2, y2, lt = null, col = null) => {
     if (Math.hypot(x2 - x1, y2 - y1) < 1e-6) return;
-    const r = [[0,'LINE'],[8,ly],[10,x1.toFixed(4)],[20,y1.toFixed(4)],[30,'0.0'],[11,x2.toFixed(4)],[21,y2.toFixed(4)],[31,'0.0']];
-    if (lt) r.push([6,lt]); if (col) r.push([62,col]); ents.push(r);
+    const r = [[0,'LINE'],[8,ly],[10,f4(x1)],[20,f4(y1)],[30,'0.0'],[11,f4(x2)],[21,f4(y2)],[31,'0.0']];
+    if (lt) r.push([6, lt]); if (col) r.push([62, col]); ents.push(r);
   };
   const mkTxt = (ly, cx, cy, h, txt, rot = 0, col = null) => {
     const w = estimateTextWidth(txt, h), ix = rot === 90 ? cx + h * 0.35 : cx - w / 2, iy = rot === 90 ? cy - w / 2 : cy;
-    const p = [[0,'TEXT'],[8,ly],[10,ix.toFixed(4)],[20,iy.toFixed(4)],[30,'0.0'],[40,h.toFixed(4)],[1,txt]];
-    if (rot !== 0) p.push([50,rot.toFixed(1)]); if (col !== null) p.push([62,col]); return p;
+    const p = [[0,'TEXT'],[8,ly],[10,f4(ix)],[20,f4(iy)],[30,'0.0'],[40,f4(h)],[1,txt]];
+    if (rot) p.push([50, rot.toFixed(1)]); if (col !== null) p.push([62, col]); return p;
   };
   const pushTxt = (ly, x, y, h, txt, cen = true, rot = 0, col = null) => {
     if (!txt || !String(txt).trim()) return;
     if (cen) ents.push(mkTxt(ly, x, y, h, txt, rot, col));
-    else {
-      const r = [[0,'TEXT'],[8,ly],[10,x.toFixed(4)],[20,y.toFixed(4)],[30,'0.0'],[40,h.toFixed(4)],[1,txt]];
-      if (rot !== 0) r.push([50,rot.toFixed(1)]); if (col !== null) r.push([62,col]); ents.push(r);
+    else { const r = [[0,'TEXT'],[8,ly],[10,f4(x)],[20,f4(y)],[30,'0.0'],[40,f4(h)],[1,txt]]; if (rot) r.push([50, rot.toFixed(1)]); if (col !== null) r.push([62, col]); ents.push(r); }
+  };
+  const pushDim = (ly, isV, x1, y1, x2, y2, dP, val, isSub) => {
+    const bN = `*D${dimCnt++}`, lbl = fmtDimVal(val, isSub), eO = txtH * 0.35, t = arrSz * 0.45;
+    const bLn = (ax, ay, bx, by) => [[0,'LINE'],[8,'0'],[62,0],[10,f4(ax)],[20,f4(ay)],[11,f4(bx)],[21,f4(by)]];
+    const bE = [];
+    let mX, mY, tx, ty, aci, rot;
+    if (!isV) {
+      mX = (x1 + x2) / 2; ty = dP + txtH * 0.25; tx = mX; mY = ty; aci = FIXED_CAD_COLORS.dimH.aci; rot = 0;
+      bE.push(...bLn(x1, y1 + 0.03, x1, dP + eO), ...bLn(x2, y2 + 0.03, x2, dP + eO), ...bLn(x1, dP, x2, dP), ...bLn(x1 - t, dP - t, x1 + t, dP + t), ...bLn(x2 - t, dP - t, x2 + t, dP + t));
+    } else {
+      const sgn = dP >= x1 ? 1 : -1;
+      mY = (y1 + y2) / 2; tx = dP - txtH * 0.55; ty = mY; mX = tx; aci = FIXED_CAD_COLORS.dimV.aci; rot = 90;
+      bE.push(...bLn(x1 + sgn * 0.03, y1, dP + sgn * eO, y1), ...bLn(x1 + sgn * 0.03, y2, dP + sgn * eO, y2), ...bLn(dP, y1, dP, y2), ...bLn(dP - t, y1 - t, dP + t, y1 + t), ...bLn(dP - t, y2 - t, dP + t, y2 + t));
     }
-  };
-  const pushHDim = (ly, x1, y1, x2, y2, dY, val, isSub) => {
-    const bN = `*D${dimCnt++}`, lbl = fmtDimVal(val, isSub), mX = (x1 + x2) / 2, eO = txtH * 0.35, t = arrSz * 0.45, tY = dY + txtH * 0.25;
-    const bE = [
-      [0,'LINE'],[8,'0'],[62,0],[10,x1.toFixed(4)],[20,(y1+0.03).toFixed(4)],[11,x1.toFixed(4)],[21,(dY+eO).toFixed(4)],
-      [0,'LINE'],[8,'0'],[62,0],[10,x2.toFixed(4)],[20,(y2+0.03).toFixed(4)],[11,x2.toFixed(4)],[21,(dY+eO).toFixed(4)],
-      [0,'LINE'],[8,'0'],[62,0],[10,x1.toFixed(4)],[20,dY.toFixed(4)],[11,x2.toFixed(4)],[21,dY.toFixed(4)],
-      [0,'LINE'],[8,'0'],[62,0],[10,(x1-t).toFixed(4)],[20,(dY-t).toFixed(4)],[11,(x1+t).toFixed(4)],[21,(dY+t).toFixed(4)],
-      [0,'LINE'],[8,'0'],[62,0],[10,(x2-t).toFixed(4)],[20,(dY-t).toFixed(4)],[11,(x2+t).toFixed(4)],[21,(dY+t).toFixed(4)]
-    ];
-    mkTxt('0', mX, tY, txtH, lbl, 0, 0).forEach(p => bE.push(p));
+    mkTxt('0', tx, ty, txtH, lbl, rot, 0).forEach(p => bE.push(p));
     dimBlks.push({ name: bN, ents: bE });
-    ents.push([[0,'DIMENSION'],[8,ly],[62,FIXED_CAD_COLORS.dimH.aci],[2,bN],[3,'STANDARD'],[70,32],[1,lbl],[10,x2.toFixed(4)],[20,dY.toFixed(4)],[30,'0.0'],[11,mX.toFixed(4)],[21,tY.toFixed(4)],[31,'0.0'],[13,x1.toFixed(4)],[23,y1.toFixed(4)],[33,'0.0'],[14,x2.toFixed(4)],[24,y2.toFixed(4)],[34,'0.0'],[50,'0.0']]);
-  };
-  const pushVDim = (ly, x, y1, y2, dX, val, isSub) => {
-    const bN = `*D${dimCnt++}`, lbl = fmtDimVal(val, isSub), mY = (y1 + y2) / 2, sgn = dX >= x ? 1 : -1, eO = txtH * 0.35, t = arrSz * 0.45, tx = dX - txtH * 0.55;
-    const bE = [
-      [0,'LINE'],[8,'0'],[62,0],[10,(x+sgn*0.03).toFixed(4)],[20,y1.toFixed(4)],[11,(dX+sgn*eO).toFixed(4)],[21,y1.toFixed(4)],
-      [0,'LINE'],[8,'0'],[62,0],[10,(x+sgn*0.03).toFixed(4)],[20,y2.toFixed(4)],[11,(dX+sgn*eO).toFixed(4)],[21,y2.toFixed(4)],
-      [0,'LINE'],[8,'0'],[62,0],[10,dX.toFixed(4)],[20,y1.toFixed(4)],[11,dX.toFixed(4)],[21,y2.toFixed(4)],
-      [0,'LINE'],[8,'0'],[62,0],[10,(dX-t).toFixed(4)],[20,(y1-t).toFixed(4)],[11,(dX+t).toFixed(4)],[21,(y1+t).toFixed(4)],
-      [0,'LINE'],[8,'0'],[62,0],[10,(dX-t).toFixed(4)],[20,(y2-t).toFixed(4)],[11,(dX+t).toFixed(4)],[21,(y2+t).toFixed(4)]
-    ];
-    mkTxt('0', tx, mY, txtH, lbl, 90, 0).forEach(p => bE.push(p));
-    dimBlks.push({ name: bN, ents: bE });
-    ents.push([[0,'DIMENSION'],[8,ly],[62,FIXED_CAD_COLORS.dimV.aci],[2,bN],[3,'STANDARD'],[70,32],[1,lbl],[10,dX.toFixed(4)],[20,y2.toFixed(4)],[30,'0.0'],[11,tx.toFixed(4)],[21,mY.toFixed(4)],[31,'0.0'],[13,x.toFixed(4)],[23,y1.toFixed(4)],[33,'0.0'],[14,x.toFixed(4)],[24,y2.toFixed(4)],[34,'0.0'],[50,'90.0']]);
+    ents.push([[0,'DIMENSION'],[8,ly],[62,aci],[2,bN],[3,'STANDARD'],[70,32],[1,lbl],[10,f4(isV ? dP : x2)],[20,f4(isV ? y2 : dP)],[30,'0.0'],[11,f4(mX)],[21,f4(mY)],[31,'0.0'],[13,f4(x1)],[23,f4(y1)],[33,'0.0'],[14,f4(x2)],[24,f4(y2)],[34,'0.0'],[50,isV ? '90.0' : '0.0']]);
   };
 
   let curTopY = 0, gTopY = 0, gBotY = 0, gMinX = 0, gMaxX = 0;
   state.sections.forEach((sec, idx) => {
-    const geo = computeSectionGeometry(sec, state.flipped, false, txtH);
-    const offY = idx === 0 ? 0 : curTopY - geo.bounds.maxY;
-    if (idx === 0) { gTopY = geo.bounds.maxY + offY; gMinX = geo.bounds.minX; gMaxX = geo.bounds.maxX; }
-    else { gMinX = Math.min(gMinX, geo.bounds.minX); gMaxX = Math.max(gMaxX, geo.bounds.maxX); }
+    const geo = computeSectionGeometry(sec, state.flipped, false, txtH), offY = idx === 0 ? 0 : curTopY - geo.bounds.maxY;
+    if (idx === 0) { gTopY = geo.bounds.maxY + offY; gMinX = geo.bounds.minX; gMaxX = geo.bounds.maxX; } else { gMinX = Math.min(gMinX, geo.bounds.minX); gMaxX = Math.max(gMaxX, geo.bounds.maxX); }
     gBotY = geo.bounds.minY + offY;
     if (lMap.text.enabled) pushTxt(lMap.text.safeName, geo.bounds.minX + 0.25, geo.bounds.maxY + offY - 0.12, txtH * 1.25, sec.name, false, 0, FIXED_CAD_COLORS.text.aci);
     if (lMap.surface.enabled) {
       geo.surfaceLines.forEach(l => pushLn(lMap.surface.safeName, l.x1, l.y1 + offY, l.x2, l.y2 + offY, null, FIXED_CAD_COLORS.surface.aci));
       geo.subSurfaceLines.forEach(l => pushLn(lMap.surface.safeName, l.x1, l.y1 + offY, l.x2, l.y2 + offY, 'DASHED', FIXED_CAD_COLORS.surface.aci));
     }
-    if (lMap.dimH.enabled) geo.dimH.forEach(d => pushHDim(lMap.dimH.safeName, d.x1, d.y1 + offY, d.x2, d.y2 + offY, d.dimY + offY, d.val, d.isSub));
-    if (lMap.dimV.enabled) geo.dimV.forEach(d => pushVDim(lMap.dimV.safeName, d.x1, d.y1 + offY, d.y2 + offY, d.x1 + d.offsetX, d.val, d.isSub));
+    if (lMap.dimH.enabled) geo.dimH.forEach(d => pushDim(lMap.dimH.safeName, false, d.x1, d.y1 + offY, d.x2, d.y2 + offY, d.dimY + offY, d.val, d.isSub));
+    if (lMap.dimV.enabled) geo.dimV.forEach(d => pushDim(lMap.dimV.safeName, true, d.x1, d.y1 + offY, d.x1, d.y2 + offY, d.x1 + d.offsetX, d.val, d.isSub));
     if (lMap.text.enabled) {
       geo.structDividers.forEach(dv => pushLn(lMap.text.safeName, dv.x, dv.yTop + offY, dv.x, dv.yBot + offY, 'DASHED', FIXED_CAD_COLORS.text.aci));
       geo.labels.forEach(lb => pushTxt(lMap.text.safeName, lb.x, lb.y + offY, txtH, lb.text, true, 0, FIXED_CAD_COLORS.text.aci));
     }
     curTopY = geo.bounds.minY + offY - 1.15;
   });
-
-  if (outBnd && lMap.surface.enabled && state.sections.length > 0) pushLn(lMap.surface.safeName, 0, gBotY, 0, gTopY, 'CENTER', FIXED_CAD_COLORS.boundary.aci);
-  if (outSL && lMap.text.enabled && state.sections.length > 0) {
+  if (outBnd && lMap.surface.enabled && state.sections.length) pushLn(lMap.surface.safeName, 0, gBotY, 0, gTopY, 'CENTER', FIXED_CAD_COLORS.boundary.aci);
+  if (outSL && lMap.text.enabled && state.sections.length) {
     const hY = gTopY + txtH * 0.8;
     pushTxt(lMap.text.safeName, 0, hY, txtH * 1.15, '官民境界', true, 0, FIXED_CAD_COLORS.boundary.aci);
     if (gMinX < -0.3) pushTxt(lMap.text.safeName, gMinX * 0.55, hY, txtH * 1.1, state.flipped ? '申請地側' : '道路側', true, 0, FIXED_CAD_COLORS.text.aci);
     if (gMaxX > 0.3) pushTxt(lMap.text.safeName, gMaxX * 0.55, hY, txtH * 1.1, state.flipped ? '道路側' : '申請地側', true, 0, FIXED_CAD_COLORS.text.aci);
   }
-
-  add(0,'SECTION'); add(2,'BLOCKS');
-  dimBlks.forEach(b => { add(0,'BLOCK'); add(8,'0'); add(2,b.name); add(70,1); add(10,'0.0'); add(20,'0.0'); add(30,'0.0'); b.ents.forEach(p => add(p[0],p[1])); add(0,'ENDBLK'); add(8,'0'); });
-  add(0,'ENDSEC'); add(0,'SECTION'); add(2,'ENTITIES');
-  ents.forEach(r => r.forEach(p => add(p[0],p[1])));
-  add(0,'ENDSEC'); add(0,'EOF');
+  seq([0,'SECTION',2,'BLOCKS']);
+  dimBlks.forEach(b => { seq([0,'BLOCK',8,'0',2,b.name,70,1,10,'0.0',20,'0.0',30,'0.0']); b.ents.forEach(p => add(p[0], p[1])); seq([0,'ENDBLK',8,'0']); });
+  seq([0,'ENDSEC',0,'SECTION',2,'ENTITIES']);
+  ents.forEach(r => r.forEach(p => add(p[0], p[1])));
+  seq([0,'ENDSEC',0,'EOF']);
   return lines.join('\r\n') + '\r\n';
 }
 
 function getCadPayload() {
-  const enc = state.options.encoding === 'utf8' ? 'utf8' : 'sjis';
-  const el = document.getElementById('exportFileName');
-  const rawName = (el && el.value.trim()) ? el.value.trim() : getDefaultExportFileName();
-  const stripped = rawName.replace(/(\.(dxf|sfc))+$/i, '');
-  const base = sanitizeFileBaseName(stripped).replace(/^\.+|\.+$/g, '');
+  const enc = state.options.encoding === 'utf8' ? 'utf8' : 'sjis', el = $('exportFileName');
+  const raw = (el && el.value.trim()) ? el.value.trim() : getDefaultExportFileName();
+  const base = sanitizeFileBaseName(raw.replace(/(\.(dxf|sfc))+$/i, '')).replace(/^\.+|\.+$/g, '');
   const fname = base ? `${base}.dxf` : getDefaultExportFileName();
   if (el) el.value = fname;
-  const bytes = encodeStringBytes(buildDXFContent(), enc);
-  return { fname, bytes, mime: 'application/dxf' };
+  return { fname, bytes: encodeStringBytes(buildDXFContent(), enc), mime: 'application/dxf' };
 }
-function triggerBlobDownload(bytes, fname, mime) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fname;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-function downloadCadFile() { const { fname, bytes, mime } = getCadPayload(); triggerBlobDownload(bytes, fname, mime); }
-
+const downloadCadFile = () => { const p = getCadPayload(); triggerBlobDownload(p.bytes, p.fname, p.mime); };
 async function shareCadFile() {
-  const { fname, bytes, mime } = getCadPayload();
-  const proj = (state.projectName || '').trim(), title = proj ? `【道路境界断面図】${proj}` : `道路境界断面図（${state.sections.length}断面）`;
+  const { fname, bytes, mime } = getCadPayload(), proj = (state.projectName || '').trim();
+  const title = proj ? `【道路境界断面図】${proj}` : `道路境界断面図（${state.sections.length}断面）`;
   let shareObj = null;
   if (typeof File !== 'undefined' && navigator.canShare) {
-    for (const m of ['application/octet-stream', 'text/plain', 'application/dxf']) {
+    for (const m of ['application/octet-stream','text/plain','application/dxf']) {
       try { const f = new File([bytes], fname, { type: m }); if (navigator.canShare({ files: [f] })) { shareObj = { file: f, txt: false }; break; } } catch (e) {}
     }
-    if (!shareObj) {
-      try { const fT = new File([bytes], `${fname}.txt`, { type: 'text/plain' }); if (navigator.canShare({ files: [fT] })) shareObj = { file: fT, txt: true }; } catch (e) {}
-    }
+    if (!shareObj) try { const f = new File([bytes], `${fname}.txt`, { type: 'text/plain' }); if (navigator.canShare({ files: [f] })) shareObj = { file: f, txt: true }; } catch (e) {}
   }
   if (shareObj && navigator.share) {
     const lines = []; if (proj) lines.push(`現場名: ${proj}`);
-    const encLabel = state.options.encoding === 'utf8' ? 'UTF-8' : 'Shift-JIS';
-    lines.push(`形式: DXF (.dxf / m単位 / ${encLabel})｜断面数: ${state.sections.length}断面`);
+    lines.push(`形式: DXF (.dxf / m単位 / ${state.options.encoding === 'utf8' ? 'UTF-8' : 'Shift-JIS'})｜断面数: ${state.sections.length}断面`);
     state.sections.forEach(sec => {
       const rS = (sec.road || []).reduce((s, a) => s + toMmInt(a.dx), 0) / 1000;
       const pS = (sec.private || []).reduce((s, a) => s + toMmInt(a.dx), 0) / 1000;
       lines.push(`・${sec.name}: 道路側 ${fmtDimVal(rS)}m / 申請地側 ${fmtDimVal(pS)}m`);
     });
-    if (shareObj.txt) lines.push('', `※末尾に「.txt」を付けて添付しています。保存後に「.txt」を削除してCADで開いてください。`);
-    try { const payload = { files: [shareObj.file], title, text: lines.join('\n') }; await navigator.share(navigator.canShare(payload) ? payload : { files: [shareObj.file] }); return; }
-    catch (err) { if (err && err.name === 'AbortError') return; }
+    if (shareObj.txt) lines.push('', '※末尾に「.txt」を付けて添付しています。保存後に「.txt」を削除してCADで開いてください。');
+    try { const pl = { files: [shareObj.file], title, text: lines.join('\n') }; await navigator.share(navigator.canShare(pl) ? pl : { files: [shareObj.file] }); return; }
+    catch (err) { if (err?.name === 'AbortError') return; }
   }
   triggerBlobDownload(bytes, fname, mime);
   alert(`ファイル「${fname}」をダウンロードしました。メール等に添付して送信してください。`);
 }
 
-window.addEventListener('resize', () => { viewTransform.initialized = false; renderPreview(); });
+window.addEventListener('resize', () => { viewTransform.initialized = false; schedulePreview(); });
 try {
-  applyOptionsToUI();
-  renderAll();
+  applyOptionsToUI(); renderAll();
   if (storageStatus.warnMsg && !storageStatus.saveFailed) showStorageWarn(storageStatus.warnMsg);
-} catch (err) {
-  document.getElementById('hudInfo').textContent = '初期化エラー: ' + (err?.message || err);
-}
+} catch (err) { $('hudInfo').textContent = '初期化エラー: ' + (err?.message || err); }
 </script>
 </body>
 </html>
