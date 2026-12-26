@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF出力 v1.49</title>
+<title>道路境界断面図 現場入力＆DXF出力 v1.50</title>
 <style>
   :root {
     --bg: #ffffff; --panel: #f1f5f9; --border: #475569;
@@ -155,8 +155,8 @@
     padding: 3px 4px; gap: 2px; font-family: monospace; font-size: 11.5px; font-weight: 800; cursor: pointer;
     display: flex; justify-content: space-between; align-items: center; min-width: 0;
   }
-  .disp-box.dim-short { flex: 0 0 78px; }
-  .disp-box.dim-dy { flex: 0 0 90px; }
+  .disp-box.dim-short { flex: 0 0 82px; }
+  .disp-box.dim-dy { flex: 0 0 94px; }
   .disp-box.active { border-color: #0284c7; background: #f0f9ff; box-shadow: inset 0 0 0 1.5px #0284c7; }
   .disp-box.overwrite .disp-val { background: #bae6fd; padding: 0 2px; border-radius: 3px; }
   .disp-label { font-size: 9px; font-weight: 700; color: #475569; font-family: sans-serif; white-space: nowrap; flex-shrink: 0; }
@@ -212,7 +212,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.49</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.50</span></div>
     <div class="header-actions">
       <button id="undoBtn" onclick="undoAction()" disabled title="直前の操作を取り消す">↩戻す</button>
       <button onclick="resetNewProject()">新規</button>
@@ -329,8 +329,8 @@
             <option value="utf8">UTF-8 (AutoCAD等)</option>
           </select>
         </div>
-        <div><label style="font-size:10px; font-weight:700;">文字高さ (m)</label><input type="number" id="dxfTextHeight" value="0.12" step="0.01" min="0.03" onchange="syncOptionsFromUI(); renderPreview();"></div>
-        <div><label style="font-size:10px; font-weight:700;">垂直寸法を出す最小高低差(m)</label><input type="number" id="optMinVertDim" value="0.05" step="0.01" min="0" onchange="syncOptionsFromUI(); renderPreview();"></div>
+        <div><label style="font-size:10px; font-weight:700;">文字高さ (m)</label><input type="number" id="dxfTextHeight" value="0.12" step="0.01" min="0.03" max="5" onchange="syncOptionsFromUI(); renderPreview();"></div>
+        <div><label style="font-size:10px; font-weight:700;">垂直寸法を出す最小高低差(m)</label><input type="number" id="optMinVertDim" value="0.05" step="0.005" min="0" max="100" onchange="syncOptionsFromUI(); renderPreview();"></div>
       </div>
       <label class="chk"><input type="checkbox" id="optSideLabels" checked onchange="syncOptionsFromUI();">「道路側 / 官民境界 / 申請地側」の見出し文字を出力する</label>
       <label class="chk"><input type="checkbox" id="optBoundaryLine" checked onchange="syncOptionsFromUI();">官民境界位置（X=0）に一点鎖線の基準補助線を出力する</label>
@@ -381,6 +381,26 @@ function encodeStringBytes(str, encoding) {
 }
 
 const STORAGE_KEY = 'road_boundary_section_state_v149';
+const LEGACY_STORAGE_KEYS = [
+  'road_boundary_section_state_v148',
+  'road_boundary_section_state_v147',
+  'road_boundary_section_state_v146',
+  'road_boundary_section_state_v145',
+  'road_boundary_section_state_v144',
+  'road_boundary_section_state_v143',
+  'road_boundary_section_state_v142',
+  'road_boundary_section_state_v132',
+  'road_boundary_section_state_v131',
+  'road_boundary_section_state_v130'
+];
+const MAX_DIM = 10000;
+const MAX_BU = 10000;
+const MAX_INPUT_LEN = 16;
+const MAX_TEXT_HEIGHT = 5;
+const MAX_MIN_VERT_DIM = 100;
+const MAX_NAME_LEN = 120;
+const VALID_DY_TYPES = new Set(['L', '+', '-']);
+
 const DEFAULT_STRUCTURES = ['AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B', 'CB', '擁壁', '間知BL', '法面', '土', '張コン', 'コンクリート', 'AS舗装', '地先境界B'];
 const FIXED_CAD_COLORS = {
   surface: { aci: 7 }, dimH: { aci: 4 }, dimV: { aci: 4 },
@@ -389,6 +409,47 @@ const FIXED_CAD_COLORS = {
 const DEFAULT_LAYER_LABELS = {
   surface: '断面折れ線(二重含)', dimH: '水平寸法', dimV: '垂直寸法', text: '構造物名・引出破線'
 };
+
+let storageRecoveryNotices = [];
+let storageSaveWarned = false;
+
+function normalizeNumericText(raw) {
+  return String(raw == null ? '' : raw)
+    .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/[．。]/g, '.')
+    .replace(/＋/g, '+')
+    .replace(/[－−―ー]/g, '-')
+    .trim();
+}
+
+function round3(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 0;
+  const abs = Math.abs(num);
+  if (abs === 0) return 0;
+  const eps = Number.EPSILON * Math.max(1, abs * 1000) * 8;
+  return Math.round(abs * 1000 + eps) / 1000;
+}
+
+function parseUnsignedStrict(raw) {
+  const s = normalizeNumericText(raw);
+  if (s === '' || s.length > MAX_INPUT_LEN) return null;
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(s)) return null;
+  const num = Number(s);
+  if (!Number.isFinite(num) || num < 0 || num > MAX_DIM) return null;
+  return round3(num);
+}
+
+function parseSignedStrict(raw, maxAbs = MAX_DIM) {
+  const s = normalizeNumericText(raw);
+  if (s === '' || s.length > MAX_INPUT_LEN) return null;
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) return null;
+  const sign = s.startsWith('-') ? '-' : '+';
+  const body = s.replace(/^[+-]/, '');
+  const num = Number(body);
+  if (!Number.isFinite(num) || num < 0 || num > maxAbs) return null;
+  return { sign, val: round3(num) };
+}
 
 function createDefaultState() {
   return {
@@ -429,11 +490,11 @@ function createDefaultState() {
 
 function normalizeOptions(rawOpts, defOpts = createDefaultState().options) {
   const src = (rawOpts && typeof rawOpts === 'object') ? rawOpts : {};
-  const rawTh = parseFloat(src.textHeight);
-  const rawMinV = parseFloat(src.minVertDim);
+  const rawTh = Number(normalizeNumericText(src.textHeight));
+  const rawMinV = Number(normalizeNumericText(src.minVertDim));
   return {
-    textHeight: (Number.isFinite(rawTh) && rawTh > 0) ? Math.max(0.03, rawTh) : defOpts.textHeight,
-    minVertDim: (Number.isFinite(rawMinV) && rawMinV >= 0) ? rawMinV : defOpts.minVertDim,
+    textHeight: (Number.isFinite(rawTh) && rawTh > 0) ? Math.min(MAX_TEXT_HEIGHT, Math.max(0.03, round3(rawTh))) : defOpts.textHeight,
+    minVertDim: (Number.isFinite(rawMinV) && rawMinV >= 0) ? Math.min(MAX_MIN_VERT_DIM, round3(rawMinV)) : defOpts.minVertDim,
     boundaryLine: typeof src.boundaryLine === 'boolean' ? src.boundaryLine : defOpts.boundaryLine,
     sideLabels: src.sideLabels !== false,
     encoding: src.encoding === 'utf8' ? 'utf8' : 'sjis'
@@ -455,64 +516,194 @@ function normalizeLayers(rawLayers, defLayers = createDefaultState().layers) {
     return {
       key: dl.key,
       enabled: src.enabled !== false,
-      name: (typeof src.name === 'string' && src.name.trim()) ? src.name : dl.name,
+      name: (typeof src.name === 'string' && src.name.trim()) ? src.name.trim().slice(0, MAX_NAME_LEN) : dl.name,
       label: DEFAULT_LAYER_LABELS[dl.key]
     };
   });
 }
 
-function normalizeLoadedData(p, def) {
-  if (!p || typeof p !== 'object' || !Array.isArray(p.sections) || p.sections.length === 0) return null;
+function normalizeSegment(raw, isBranch, report) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    if (report) report.droppedInvalid++;
+    return null;
+  }
+  const dxStr = typeof raw.dx === 'string' ? normalizeNumericText(raw.dx) : raw.dx;
+  const dxNum = Number(dxStr);
+  if (dxStr === '' || dxStr === null || dxStr === undefined || typeof dxStr === 'boolean' || !Number.isFinite(dxNum) || dxNum < 0 || dxNum > MAX_DIM) {
+    if (report) report.droppedInvalid++;
+    return null;
+  }
+  const dx = round3(dxNum);
+
+  const rawDyType = typeof raw.dyType === 'string' ? normalizeNumericText(raw.dyType).toUpperCase() : '';
+  let dyType = VALID_DY_TYPES.has(rawDyType) ? rawDyType : null;
+  if (!dyType) {
+    if (report) report.fixedDyType++;
+    dyType = 'L';
+  }
+  const dyValStr = typeof raw.dyVal === 'string' ? normalizeNumericText(raw.dyVal) : raw.dyVal;
+  let dyVal = 0;
+  if (dyType !== 'L') {
+    const dyNum = Number(dyValStr);
+    if (dyValStr === '' || dyValStr === null || dyValStr === undefined || typeof dyValStr === 'boolean' || !Number.isFinite(dyNum) || dyNum < 0 || dyNum > MAX_DIM) {
+      if (report) report.droppedInvalid++;
+      return null;
+    }
+    dyVal = round3(dyNum);
+  } else if (dyValStr !== undefined && dyValStr !== null && dyValStr !== '' && typeof dyValStr !== 'boolean') {
+    const dyNum = Number(dyValStr);
+    if (!Number.isFinite(dyNum) || dyNum < 0 || dyNum > MAX_DIM) {
+      if (report) report.droppedInvalid++;
+      return null;
+    }
+    dyVal = 0;
+  }
+  if (dyVal === 0) dyType = 'L';
+
+  if (dx === 0 && dyVal === 0) {
+    if (report) report.droppedZeroLen++;
+    return null;
+  }
+
+  const seg = {
+    dx,
+    dyType,
+    dyVal,
+    type: typeof raw.type === 'string' ? raw.type.trim().slice(0, MAX_NAME_LEN) : ''
+  };
+  if (typeof raw.hypNote === 'string' && raw.hypNote.trim()) {
+    seg.hypNote = raw.hypNote.trim().slice(0, MAX_NAME_LEN);
+  }
+  if (!isBranch) {
+    const branches = [];
+    if (Array.isArray(raw.dualBranches)) {
+      raw.dualBranches.forEach(br => {
+        const nb = normalizeSegment(br, true, report);
+        if (nb) branches.push(nb);
+      });
+    } else if (raw.dualBranches !== undefined && raw.dualBranches !== null) {
+      if (report) report.droppedInvalid++;
+    }
+    seg.dualBranches = branches;
+  }
+  return seg;
+}
+
+function normalizeLoadedDataWithReport(p, def = createDefaultState()) {
+  if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.sections) || p.sections.length === 0) return null;
+  const report = { droppedInvalid: 0, droppedZeroLen: 0, fixedDyType: 0 };
   const sections = p.sections
-    .filter(s => s && typeof s === 'object')
-    .map((s, idx) => ({
-      ...s,
-      name: (typeof s.name === 'string' && s.name.trim()) ? s.name : `断面${idx + 1}`,
-      road: Array.isArray(s.road) ? s.road : [],
-      private: Array.isArray(s.private) ? s.private : []
-    }));
+    .filter(s => s && typeof s === 'object' && !Array.isArray(s))
+    .map((s, idx) => {
+      const road = [];
+      if (Array.isArray(s.road)) {
+        s.road.forEach(item => {
+          const n = normalizeSegment(item, false, report);
+          if (n) road.push(n);
+        });
+      }
+      const priv = [];
+      if (Array.isArray(s.private)) {
+        s.private.forEach(item => {
+          const n = normalizeSegment(item, false, report);
+          if (n) priv.push(n);
+        });
+      }
+      return {
+        name: (typeof s.name === 'string' && s.name.trim()) ? s.name.trim().slice(0, MAX_NAME_LEN) : `断面${idx + 1}`,
+        road,
+        private: priv
+      };
+    });
   if (sections.length === 0) return null;
+
   let recent = [...def.recentStructures];
   if (Array.isArray(p.recentStructures) && p.recentStructures.length > 0) {
-    recent = [...p.recentStructures];
-    if (recent.length < 15) {
-      for (const st of def.recentStructures) {
-        if (recent.length >= 15) break;
-        if (!recent.includes(st)) recent.push(st);
+    const cleaned = [];
+    p.recentStructures.forEach(st => {
+      if (typeof st === 'string') {
+        const t = st.trim().slice(0, MAX_NAME_LEN);
+        if (t && !cleaned.includes(t)) cleaned.push(t);
+      }
+    });
+    if (cleaned.length > 0) {
+      recent = cleaned.slice(0, 18);
+      if (recent.length < 15) {
+        for (const st of def.recentStructures) {
+          if (recent.length >= 15) break;
+          if (!recent.includes(st)) recent.push(st);
+        }
       }
     }
   }
+
   return {
-    projectName: typeof p.projectName === 'string' ? p.projectName : '',
-    activeSectionIdx: Math.max(0, Math.min(Number(p.activeSectionIdx) || 0, sections.length - 1)),
-    activeSide: p.activeSide === 'private' ? 'private' : 'road',
-    flipped: !!p.flipped,
-    recentStructures: recent,
-    options: normalizeOptions(p.options, def.options),
-    sections,
-    layers: normalizeLayers(p.layers, def.layers)
+    data: {
+      projectName: typeof p.projectName === 'string' ? p.projectName.slice(0, MAX_NAME_LEN) : '',
+      activeSectionIdx: Math.max(0, Math.min(Number.isFinite(Number(p.activeSectionIdx)) ? Math.floor(Number(p.activeSectionIdx)) : 0, sections.length - 1)),
+      activeSide: p.activeSide === 'private' ? 'private' : 'road',
+      flipped: !!p.flipped,
+      recentStructures: recent,
+      options: normalizeOptions(p.options, def.options),
+      sections,
+      layers: normalizeLayers(p.layers, def.layers)
+    },
+    report
   };
+}
+
+function normalizeLoadedData(p, def = createDefaultState()) {
+  const res = normalizeLoadedDataWithReport(p, def);
+  return res ? res.data : null;
+}
+
+function formatSanitizeReport(report) {
+  if (!report) return '';
+  const parts = [];
+  if (report.droppedInvalid > 0) parts.push(`不正データ${report.droppedInvalid}件を除外`);
+  if (report.droppedZeroLen > 0) parts.push(`ゼロ長区間${report.droppedZeroLen}件を除外`);
+  if (report.fixedDyType > 0) parts.push(`不正な高低符号${report.fixedDyType}件をLに補正`);
+  return parts.join('・');
 }
 
 let state = (function loadSavedState() {
   const def = createDefaultState();
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-      || localStorage.getItem('road_boundary_section_state_v148')
-      || localStorage.getItem('road_boundary_section_state_v147')
-      || localStorage.getItem('road_boundary_section_state_v146')
-      || localStorage.getItem('road_boundary_section_state_v145')
-      || localStorage.getItem('road_boundary_section_state_v144')
-      || localStorage.getItem('road_boundary_section_state_v143')
-      || localStorage.getItem('road_boundary_section_state_v142')
-      || localStorage.getItem('road_boundary_section_state_v132')
-      || localStorage.getItem('road_boundary_section_state_v131')
-      || localStorage.getItem('road_boundary_section_state_v130');
-    if (raw) {
-      const normalized = normalizeLoadedData(JSON.parse(raw), def);
-      if (normalized) return normalized;
+  const keys = [STORAGE_KEY, ...LEGACY_STORAGE_KEYS];
+  let hadCorruptPrimary = false;
+  for (const key of keys) {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(key);
+    } catch (e) {
+      storageRecoveryNotices.push('ブラウザの保存領域にアクセスできません。作業内容はJSON保存でバックアップしてください。');
+      return def;
     }
-  } catch (e) {}
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw);
+      const res = normalizeLoadedDataWithReport(parsed, def);
+      if (res) {
+        if (hadCorruptPrimary) {
+          storageRecoveryNotices.push(`最新の保存データが破損していたため、旧バージョン(${key})から復元しました。破損データは退避を試行済みです。`);
+        }
+        const repMsg = formatSanitizeReport(res.report);
+        if (repMsg) {
+          storageRecoveryNotices.push(`保存データの読込時に ${repMsg} しました。`);
+        }
+        return res.data;
+      }
+      throw new Error('データ形式不正');
+    } catch (e) {
+      if (key === STORAGE_KEY) {
+        hadCorruptPrimary = true;
+        try { localStorage.setItem(`${STORAGE_KEY}_corrupt_backup`, raw); } catch (bakErr) {}
+      }
+      console.warn(`保存データ(${key})の読み込みに失敗:`, e);
+    }
+  }
+  if (hadCorruptPrimary) {
+    storageRecoveryNotices.push('保存データが破損していたため、初期サンプルで起動しました。破損データは退避を試行済みです。');
+  }
   return def;
 })();
 
@@ -530,19 +721,40 @@ function undoAction() {
   if (undoStack.length === 0) return;
   try {
     const snap = JSON.parse(undoStack.pop());
-    state.projectName = snap.projectName;
-    state.activeSectionIdx = Math.min(snap.activeSectionIdx, snap.sections.length - 1);
-    state.activeSide = snap.activeSide;
-    state.flipped = snap.flipped;
-    state.sections = snap.sections;
+    const res = normalizeLoadedDataWithReport({
+      projectName: snap.projectName,
+      activeSectionIdx: snap.activeSectionIdx,
+      activeSide: snap.activeSide,
+      flipped: snap.flipped,
+      sections: snap.sections,
+      options: state.options,
+      layers: state.layers,
+      recentStructures: state.recentStructures
+    }, createDefaultState());
+    if (!res) { updateUndoButton(); return; }
+    state.projectName = res.data.projectName;
+    state.sections = res.data.sections;
+    state.activeSectionIdx = Math.max(0, Math.min(res.data.activeSectionIdx, state.sections.length - 1));
+    state.activeSide = res.data.activeSide;
+    state.flipped = res.data.flipped;
     applyOptionsToUI(); cancelEdit(); resetViewAuto(); renderAll();
-  } catch (e) {}
+  } catch (e) { updateUndoButton(); }
 }
 function updateUndoButton() {
   const btn = document.getElementById('undoBtn');
   if (btn) { btn.disabled = undoStack.length === 0; btn.textContent = undoStack.length > 0 ? `↩戻す(${undoStack.length})` : '↩戻す'; }
 }
-function saveStateToLocal() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+function saveStateToLocal() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn('localStorageへの保存に失敗:', e);
+    if (!storageSaveWarned) {
+      storageSaveWarned = true;
+      alert('ブラウザへの自動保存に失敗しました（容量超過またはプライベートモード等）。作業データは「保存」ボタンでJSONファイルに退避してください。');
+    }
+  }
+}
 function sanitizeFileBaseName(raw) { return String(raw || '').trim().replace(/[\\\/:*?"<>|]/g, '_'); }
 function getDefaultExportFileName() {
   const proj = sanitizeFileBaseName(state.projectName);
@@ -583,16 +795,19 @@ function syncOptionsFromUI() {
 let formState = {
   dockOpen: false, chipsOpen: false, calcMode: 'normal', focus: 'dx', overwritePending: false,
   dxStr: '', dyStr: 'L', hypLStr: '', hypSubType: 'dy', hypSubStr: '',
-  editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null
+  editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null,
+  editingHypNote: null
 };
 let viewTransform = { scale: 1, tx: 0, ty: 0, effH: 0.12, initialized: false, mode: 'fit' };
 
-function round2(val) { return Math.round(Math.abs(val) * 100 + 1e-9) / 100; }
-
 function computeHypotenuseResult() {
-  const L = parseFloat(formState.hypLStr);
-  if (isNaN(L) || L <= 0) return { valid: false, msg: '斜辺長Lを入力してください' };
-  const rawSub = (formState.hypSubStr || '').trim().toUpperCase();
+  const L = parseUnsignedStrict(formState.hypLStr);
+  if (L === null || L <= 0) {
+    const rawL = normalizeNumericText(formState.hypLStr);
+    if (rawL !== '' && rawL !== '0') return { valid: false, msg: `斜辺長Lの数値が不正です（0超〜${MAX_DIM}m）` };
+    return { valid: false, msg: '斜辺長Lを入力してください' };
+  }
+  const rawSub = normalizeNumericText(formState.hypSubStr).toUpperCase();
   if (rawSub === '' || rawSub === '+' || rawSub === '-') {
     if (formState.hypSubType === 'dy') return { valid: false, msg: '高低差(±)を入力してください' };
     if (formState.hypSubType === 'dx') return { valid: false, msg: '水平距離を入力してください' };
@@ -601,58 +816,94 @@ function computeHypotenuseResult() {
   if (formState.hypSubType === 'dy') {
     let dyType = '+', dyVal = 0;
     if (rawSub === 'L') { dyType = 'L'; dyVal = 0; }
-    else if (rawSub.startsWith('-')) { dyType = '-'; dyVal = Math.abs(parseFloat(rawSub.slice(1))); }
-    else { dyType = '+'; dyVal = Math.abs(parseFloat(rawSub.replace(/^\+/, ''))); }
-    if (isNaN(dyVal)) return { valid: false, msg: '高低差の数値が不正です' };
-    if (dyVal > L) return { valid: false, msg: `エラー: 高低差(${dyVal}m)が斜辺L(${L}m)を超えています` };
+    else {
+      const parsed = parseSignedStrict(rawSub, MAX_DIM);
+      if (!parsed) return { valid: false, msg: `高低差の数値が不正です（0〜${MAX_DIM}m）` };
+      dyType = parsed.sign;
+      dyVal = parsed.val;
+    }
+    if (dyVal > L) return { valid: false, msg: `エラー: 高低差(${dyVal.toFixed(3)}m)が斜辺L(${L.toFixed(3)}m)を超えています` };
     if (dyVal === 0) dyType = 'L';
-    const dx = round2(Math.sqrt(Math.max(0, L * L - dyVal * dyVal)));
-    return { valid: true, dx, dyType, dyVal, hypNote: `斜辺${fmtNum(L)}/高${dyType === 'L' ? 'L' : dyType + fmtNum(dyVal)}`, msg: `自動算出 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}` };
+    const dx = round3(Math.sqrt(Math.max(0, L * L - dyVal * dyVal)));
+    if (!Number.isFinite(dx) || (dx === 0 && dyVal === 0)) {
+      return { valid: false, msg: 'エラー: 水平距離と高低差がともに0（ゼロ長区間）のため登録できません' };
+    }
+    return { valid: true, dx, dyType, dyVal, hypNote: `斜辺${fmtNum(L)}/高${dyType === 'L' ? 'L' : dyType + fmtNum(dyVal)}`, msg: `自動算出 → 水平: ${dx.toFixed(3)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(3) + 'm'}` };
   } else if (formState.hypSubType === 'dx') {
-    let sign = rawSub.startsWith('-') ? '-' : '+';
-    const dx = Math.abs(parseFloat(rawSub.replace(/^[+-]/, '')));
-    if (isNaN(dx)) return { valid: false, msg: '水平距離の数値が不正です' };
-    if (dx > L) return { valid: false, msg: `エラー: 水平(${dx}m)が斜辺L(${L}m)を超えています` };
-    const dyVal = round2(Math.sqrt(Math.max(0, L * L - dx * dx)));
-    const dyType = dyVal === 0 ? 'L' : sign;
-    return { valid: true, dx, dyType, dyVal, hypNote: `斜辺${fmtNum(L)}/水${fmtNum(dx)}`, msg: `自動算出 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}` };
+    if (rawSub === 'L') return { valid: false, msg: '水平距離には数値を入力してください' };
+    const parsed = parseSignedStrict(rawSub, MAX_DIM);
+    if (!parsed) return { valid: false, msg: `水平距離の数値が不正です（0〜${MAX_DIM}m）` };
+    const dx = parsed.val;
+    if (dx > L) return { valid: false, msg: `エラー: 水平(${dx.toFixed(3)}m)が斜辺L(${L.toFixed(3)}m)を超えています` };
+    const dyVal = round3(Math.sqrt(Math.max(0, L * L - dx * dx)));
+    const dyType = dyVal === 0 ? 'L' : parsed.sign;
+    if (!Number.isFinite(dyVal) || (dx === 0 && dyVal === 0)) {
+      return { valid: false, msg: 'エラー: 水平距離と高低差がともに0（ゼロ長区間）のため登録できません' };
+    }
+    return { valid: true, dx, dyType, dyVal, hypNote: `斜辺${fmtNum(L)}/水${fmtNum(dx)}`, msg: `自動算出 → 水平: ${dx.toFixed(3)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(3) + 'm'}` };
   } else {
     if (rawSub === 'L') return { valid: false, msg: '法勾配(〇分)には数値を入力してください' };
-    let sign = rawSub.startsWith('-') ? '-' : '+';
-    const bu = Math.abs(parseFloat(rawSub.replace(/^[+-]/, '')));
-    if (isNaN(bu)) return { valid: false, msg: '法勾配(〇分)の数値が不正です' };
-    const ratio = bu / 10.0, rawDy = L / Math.sqrt(1 + ratio * ratio);
-    const dx = round2(rawDy * ratio), dyVal = round2(rawDy), dyType = dyVal === 0 ? 'L' : sign;
-    return { valid: true, dx, dyType, dyVal, hypNote: `斜辺${fmtNum(L)}/${sign === '-' ? '-' : ''}${fmtNum(bu)}分`, msg: `${fmtNum(bu)}分法勾配 → 水平: ${dx.toFixed(2)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(2) + 'm'}` };
+    const parsed = parseSignedStrict(rawSub, MAX_BU);
+    if (!parsed) return { valid: false, msg: `法勾配(〇分)の数値が不正です（0〜${MAX_BU}分）` };
+    const bu = parsed.val;
+    const ratio = bu / 10.0;
+    const denom = Math.hypot(1, ratio);
+    if (!Number.isFinite(denom) || denom <= 0) return { valid: false, msg: '法勾配の計算が範囲外です' };
+    const rawDy = L / denom;
+    const rawDx = rawDy * ratio;
+    if (!Number.isFinite(rawDx) || !Number.isFinite(rawDy)) return { valid: false, msg: '法勾配の計算が範囲外です' };
+    const dx = round3(rawDx), dyVal = round3(rawDy), dyType = dyVal === 0 ? 'L' : parsed.sign;
+    if (dx === 0 && dyVal === 0) {
+      return { valid: false, msg: 'エラー: 水平距離と高低差がともに0（ゼロ長区間）のため登録できません' };
+    }
+    return { valid: true, dx, dyType, dyVal, hypNote: `斜辺${fmtNum(L)}/${parsed.sign === '-' ? '-' : ''}${fmtNum(bu)}分`, msg: `${fmtNum(bu)}分法勾配 → 水平: ${dx.toFixed(3)}m / 高低差: ${dyType === 'L' ? 'L' : dyType + dyVal.toFixed(3) + 'm'}` };
   }
 }
 
 function formatLabelText(raw, isSub = false) { const t = String(raw || '').trim(); return t ? (isSub ? `(${t})` : t) : ''; }
 function estimateTextWidth(str, unitH) { let u = 0; for (let i = 0; i < str.length; i++) u += str.charCodeAt(i) <= 0x7F ? 0.62 : 1.05; return u * unitH; }
-function getSignedDy(seg) { return (seg.dyType === 'L' || seg.dyVal === 0) ? 0 : (seg.dyType === '+' ? Math.abs(seg.dyVal) : -Math.abs(seg.dyVal)); }
-function fmtNum(n) { return (Math.round(n * 1000) / 1000).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1'); }
-function fmtDimVal(n, isSub = false) { const b = (Math.round(Math.abs(n) * 1000) / 1000).toFixed(2); return isSub ? `(${b})` : b; }
+function getSignedDy(seg) {
+  if (!seg || seg.dyType === 'L') return 0;
+  const v = Number(seg.dyVal);
+  if (!Number.isFinite(v) || v === 0) return 0;
+  const r = round3(v);
+  if (r === 0) return 0;
+  if (seg.dyType === '+') return r;
+  if (seg.dyType === '-') return -r;
+  return 0;
+}
+function fmtNum(n) { return round3(n).toFixed(3); }
+function fmtDimVal(n, isSub = false) { const b = round3(n).toFixed(3); return isSub ? `(${b})` : b; }
+
+function parseNormalFormValues() {
+  const dx = parseUnsignedStrict(formState.dxStr);
+  if (dx === null) return { valid: false, msg: `水平距離を正しく入力してください（0〜${MAX_DIM}m、垂直立ち上がりは「水平0」）` };
+  let dyType = 'L', dyVal = 0;
+  const raw = normalizeNumericText(formState.dyStr || 'L').toUpperCase();
+  if (raw !== 'L' && raw !== '' && raw !== '+' && raw !== '-') {
+    const parsed = parseSignedStrict(raw, MAX_DIM);
+    if (!parsed) return { valid: false, msg: `高低差を正しく入力してください（0〜${MAX_DIM}m）` };
+    dyType = parsed.val === 0 ? 'L' : parsed.sign;
+    dyVal = parsed.val;
+  }
+  if (dx === 0 && dyVal === 0) {
+    return { valid: false, msg: '水平距離と高低差がともに0（ゼロ長区間）のため登録できません' };
+  }
+  return { valid: true, dx, dyType, dyVal };
+}
 
 function getDraftSegmentIfValid() {
   if (!formState.dockOpen || formState.editingIdx !== null || formState.dualEditingIdx !== null) return null;
   const type = (document.getElementById('inputType')?.value || '').trim() || '構造物';
   if (formState.calcMode === 'hyp') {
     const res = computeHypotenuseResult();
-    if (!res.valid || (res.dx === 0 && res.dyVal === 0)) return null;
+    if (!res.valid) return null;
     return { dx: res.dx, dyType: res.dyType, dyVal: res.dyVal, type, isDraft: true };
   }
   if (formState.dxStr === '' && formState.dyStr === 'L') return null;
-  const dx = parseFloat(formState.dxStr || '0');
-  if (isNaN(dx) || dx < 0) return null;
-  let dyType = 'L', dyVal = 0;
-  const raw = (formState.dyStr || 'L').toUpperCase();
-  if (raw !== 'L' && raw !== '+' && raw !== '-') {
-    if (raw.startsWith('-')) { dyType = '-'; dyVal = Math.abs(parseFloat(raw.slice(1))) || 0; }
-    else { dyType = '+'; dyVal = Math.abs(parseFloat(raw.replace(/^\+/, ''))) || 0; }
-    if (dyVal === 0) dyType = 'L';
-  }
-  if (dx === 0 && dyVal === 0) return null;
-  return { dx, dyType, dyVal, type, isDraft: true };
+  const res = parseNormalFormValues();
+  if (!res.valid) return null;
+  return { dx: res.dx, dyType: res.dyType, dyVal: res.dyVal, type, isDraft: true };
 }
 
 function computeSectionGeometry(section, flipped, includeDraft = false, effectiveTextH = null) {
@@ -684,7 +935,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
     const pts = [];
     for (let i = 0; i < list.length; i++) {
       const seg = list[i], sx = cx, sy = cy;
-      const dx = Math.max(0, Number(seg.dx) || 0), dy = getSignedDy(seg);
+      const dx = round3(Math.max(0, Number(seg.dx) || 0)), dy = getSignedDy(seg);
       const nx = cx + side.dirX * dx, ny = cy + dy;
       const origIdx = (isDraftMain && formState.insertAfterIdx !== null && i > formState.insertAfterIdx) ? i - 1 : (seg.isDraft ? -1 : i);
       pts.push({ seg, i, origIdx, x0: sx, y0: sy, x1: nx, y1: ny, dx, dy, dirX: side.dirX });
@@ -713,7 +964,7 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
           let dcx = sx, dcy = sy;
           const dPts = [];
           for (let j = 0; j < dList.length; j++) {
-            const dSeg = dList[j], ddx = Math.max(0, Number(dSeg.dx) || 0), ddy = getSignedDy(dSeg);
+            const dSeg = dList[j], ddx = round3(Math.max(0, Number(dSeg.dx) || 0)), ddy = getSignedDy(dSeg);
             const dnx = dcx + side.dirX * ddx, dny = dcy + ddy;
             const dOrigIdx = (draftSeg && isDualParent && formState.dualInsertAfterIdx !== null && j > formState.dualInsertAfterIdx) ? j - 1 : (dSeg.isDraft ? -1 : j);
             dPts.push({ seg: dSeg, i: j, x0: dcx, y0: dcy, x1: dnx, y1: dny, dx: ddx, dy: ddy, dirX: side.dirX });
@@ -857,14 +1108,14 @@ function computeSectionGeometry(section, flipped, includeDraft = false, effectiv
 
   const maxLblRow = labels.reduce((m, l) => Math.max(m, l.row), 0);
   const maxDimTopY = dimH.reduce((m, d) => Math.max(m, d.dimY + txtH * 1.5), maxY + txtH * 1.8);
-  const totalRoad = (section.road || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
-  const totalPriv = (section.private || []).reduce((s, a) => s + (Number(a.dx) || 0), 0);
+  const totalRoad = round3((section.road || []).reduce((s, a) => s + (Number(a.dx) || 0), 0));
+  const totalPriv = round3((section.private || []).reduce((s, a) => s + (Number(a.dx) || 0), 0));
 
   return {
     surfaceLines, subSurfaceLines, draftLines, highlightLines, dimH, dimV, labels, structDividers: mergedDivs, txtH,
     focusBounds: focusPt,
     bounds: { minX: minX - 0.65, maxX: maxX + 0.65, minY: labelBaseY - maxLblRow * rowStep - txtH * 1.3, maxY: maxDimTopY + txtH * 1.5 },
-    totals: { road: totalRoad, priv: totalPriv, all: totalRoad + totalPriv }
+    totals: { road: totalRoad, priv: totalPriv, all: round3(totalRoad + totalPriv) }
   };
 }
 
@@ -1136,14 +1387,14 @@ function startDirectTypeInput() {
 
 function openInputDock() {
   endDirectTypeInput();
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
+  Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, editingHypNote: null, focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   viewTransform.mode = 'auto'; viewTransform.initialized = false;
   renderAll();
   setTimeout(() => { resetViewAuto(); const el = document.getElementById('itemList'); el.scrollTop = el.scrollHeight; }, 0);
 }
 function closeInputDock() {
   endDirectTypeInput();
-  Object.assign(formState, { dockOpen: false, chipsOpen: false, editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, overwritePending: false });
+  Object.assign(formState, { dockOpen: false, chipsOpen: false, editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, editingHypNote: null, overwritePending: false });
   viewTransform.mode = 'fit'; viewTransform.initialized = false;
   renderAll();
   setTimeout(resetViewFit, 0);
@@ -1164,7 +1415,9 @@ function cycleHypSubType() {
 function syncHypType(val) { document.getElementById('inputType').value = val; renderChips(); renderPreview(); }
 function promoteRecentStructure(st) {
   if (!st || st === '構造物') return;
-  state.recentStructures = [st, ...state.recentStructures.filter(x => x !== st)].slice(0, 18);
+  const cleaned = String(st).trim().slice(0, MAX_NAME_LEN);
+  if (!cleaned) return;
+  state.recentStructures = [cleaned, ...state.recentStructures.filter(x => x !== cleaned)].slice(0, 18);
 }
 
 let secLongPressTimer = null;
@@ -1267,7 +1520,8 @@ function renderItemList() {
   }
   let html = '';
   list.forEach((seg, i) => {
-    const dyDisp = seg.dyType === 'L' ? 'L' : `${seg.dyType}${fmtNum(seg.dyVal)}`;
+    const safeDyType = VALID_DY_TYPES.has(seg.dyType) ? seg.dyType : 'L';
+    const dyDisp = safeDyType === 'L' ? 'L' : `${safeDyType}${fmtNum(seg.dyVal)}`;
     const subs = []; if (i === 0) subs.push('境界起点'); if (seg.hypNote) subs.push(escapeHtml(seg.hypNote));
     const isEd = formState.editingIdx === i && formState.dualParentIdx === null;
     const isIns = formState.insertAfterIdx === i && formState.dualParentIdx === null;
@@ -1275,19 +1529,20 @@ function renderItemList() {
     const brs = seg.dualBranches || [];
     html += `<div class="seg-card ${isEd ? 'editing' : ''} ${isIns ? 'insert-after' : ''} ${isDT ? 'dual-target' : ''}">
       <div class="seg-idx">${i + 1}</div>
-      <div class="seg-main" onclick="startEditSegment(${i})"><div><span class="seg-val">${dyDisp} / ${fmtNum(seg.dx)}</span><span class="seg-type">${escapeHtml(seg.type)}</span></div>${subs.length ? `<div class="seg-sub">${subs.join(' ｜ ')}</div>` : ''}</div>
+      <div class="seg-main" onclick="startEditSegment(${i})"><div><span class="seg-val">${escapeHtml(dyDisp)} / ${escapeHtml(fmtNum(seg.dx))}</span><span class="seg-type">${escapeHtml(seg.type)}</span></div>${subs.length ? `<div class="seg-sub">${subs.join(' ｜ ')}</div>` : ''}</div>
       <div class="seg-ops">
         <button class="${isDT ? 'active-dual' : (brs.length ? 'has-dual' : '')}" onclick="startDualFromSegment(${i})">${brs.length ? `二重(${brs.length})` : '二重'}</button>
         <button onclick="setInsertAfter(${i})">＋挿入</button><button onclick="moveSeg(${i}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button><button onclick="moveSeg(${i}, 1)" ${i === list.length - 1 ? 'disabled' : ''}>↓</button><button class="del-btn" onclick="removeSeg(${i})">✕</button>
       </div></div>`;
     brs.forEach((dSeg, j) => {
-      const dDy = dSeg.dyType === 'L' ? 'L' : `${dSeg.dyType}${fmtNum(dSeg.dyVal)}`;
+      const safeDDyType = VALID_DY_TYPES.has(dSeg.dyType) ? dSeg.dyType : 'L';
+      const dDy = safeDDyType === 'L' ? 'L' : `${safeDDyType}${fmtNum(dSeg.dyVal)}`;
       const dSubs = []; if (j === 0) dSubs.push(`#${i + 1}始点分岐`); if (dSeg.hypNote) dSubs.push(escapeHtml(dSeg.hypNote));
       const isDEd = formState.dualParentIdx === i && formState.dualEditingIdx === j;
       const isDIns = formState.dualParentIdx === i && formState.dualInsertAfterIdx === j;
       html += `<div class="dual-card ${isDEd ? 'editing' : ''} ${isDIns ? 'insert-after' : ''}">
         <div class="dual-idx">↳二重${j + 1}</div>
-        <div class="seg-main" onclick="startEditDualSegment(${i}, ${j})"><div><span class="seg-val">(${dDy} / ${fmtNum(dSeg.dx)})</span><span class="seg-type">(${escapeHtml(dSeg.type)})</span></div>${dSubs.length ? `<div class="seg-sub">${dSubs.join(' ｜ ')}</div>` : ''}</div>
+        <div class="seg-main" onclick="startEditDualSegment(${i}, ${j})"><div><span class="seg-val">(${escapeHtml(dDy)} / ${escapeHtml(fmtNum(dSeg.dx))})</span><span class="seg-type">(${escapeHtml(dSeg.type)})</span></div>${dSubs.length ? `<div class="seg-sub">${dSubs.join(' ｜ ')}</div>` : ''}</div>
         <div class="seg-ops"><button onclick="setDualInsertAfter(${i}, ${j})">＋挿入</button><button onclick="moveDualSeg(${i}, ${j}, -1)" ${j === 0 ? 'disabled' : ''}>↑</button><button onclick="moveDualSeg(${i}, ${j}, 1)" ${j === brs.length - 1 ? 'disabled' : ''}>↓</button><button class="del-btn" onclick="removeDualSeg(${i}, ${j})">✕</button></div>
       </div>`;
     });
@@ -1388,7 +1643,7 @@ function addSection() {
   const defaultName = getNextSectionName();
   const nn = prompt('新規断面の名称を入力してください', defaultName);
   if (nn === null) return;
-  const name = nn.trim() || defaultName;
+  const name = nn.trim().slice(0, MAX_NAME_LEN) || defaultName;
   pushUndoSnapshot();
   state.sections.push({ name, road: [], private: [] });
   state.activeSectionIdx = state.sections.length - 1;
@@ -1398,7 +1653,7 @@ function duplicateSection() {
   const defaultName = getNextSectionName();
   const nn = prompt('複製する断面の名称を入力してください', defaultName);
   if (nn === null) return;
-  const name = nn.trim() || defaultName;
+  const name = nn.trim().slice(0, MAX_NAME_LEN) || defaultName;
   pushUndoSnapshot();
   const copy = JSON.parse(JSON.stringify(state.sections[state.activeSectionIdx]));
   copy.name = name;
@@ -1412,7 +1667,7 @@ function renameSection(idx = state.activeSectionIdx) {
   const nn = prompt('断面名を入力してください', sec.name);
   if (nn && nn.trim() && nn.trim() !== sec.name) {
     pushUndoSnapshot();
-    sec.name = nn.trim();
+    sec.name = nn.trim().slice(0, MAX_NAME_LEN);
     renderAll();
   }
 }
@@ -1444,24 +1699,47 @@ function pressKey(ch) {
     const k = f === 'dx' ? 'dxStr' : 'hypLStr';
     if (formState.overwritePending) { formState[k] = ch === '.' ? '0.' : ch; formState.overwritePending = false; }
     else {
-      if (ch === '.' && formState[k].includes('.')) return;
-      if (formState[k] === '0' && ch === '0') formState[k] = '0.';
-      else if (formState[k] === '0' && ch !== '.') formState[k] = ch;
-      else formState[k] += ch;
+      const cur = formState[k];
+      if (ch === '.' && cur.includes('.')) return;
+      if (cur.length >= MAX_INPUT_LEN) return;
+      if (cur === '' && ch === '.') formState[k] = '0.';
+      else if (cur === '0' && ch === '0') formState[k] = '0.';
+      else if (cur === '0' && ch !== '.') formState[k] = ch;
+      else formState[k] = cur + ch;
     }
   } else if (f === 'dy') {
     if (formState.overwritePending) { formState.dyStr = ch === '.' ? '+0.' : '+' + ch; formState.overwritePending = false; }
     else {
-      if (formState.dyStr === 'L') formState.dyStr = '+';
-      if (ch === '.' && formState.dyStr.includes('.')) return;
-      formState.dyStr += ((formState.dyStr === '+0' || formState.dyStr === '-0') && ch === '0') ? '.' : ch;
+      const cur = formState.dyStr;
+      if (ch === '.' && cur.includes('.')) return;
+      if (cur.length >= MAX_INPUT_LEN) return;
+      if (cur === '' || cur === 'L') formState.dyStr = ch === '.' ? '+0.' : '+' + ch;
+      else if (cur === '+' || cur === '-') formState.dyStr = ch === '.' ? cur + '0.' : cur + ch;
+      else if (cur === '+0' || cur === '-0') {
+        if (ch === '0' || ch === '.') formState.dyStr = cur + '.';
+        else formState.dyStr = cur[0] + ch;
+      } else formState.dyStr = cur + ch;
     }
   } else if (f === 'hypSub') {
-    if (formState.overwritePending) { formState.hypSubStr = formState.hypSubType === 'dy' ? (ch === '.' ? '+0.' : '+' + ch) : (ch === '.' ? '0.' : ch); formState.overwritePending = false; }
-    else {
-      if (formState.hypSubStr === 'L') formState.hypSubStr = formState.hypSubType === 'dy' ? '+' : '';
-      if (ch === '.' && formState.hypSubStr.includes('.')) return;
-      formState.hypSubStr += ((formState.hypSubStr === '0' || formState.hypSubStr === '+0' || formState.hypSubStr === '-0') && ch === '0') ? '.' : ch;
+    const isDy = formState.hypSubType === 'dy';
+    if (formState.overwritePending) {
+      formState.hypSubStr = isDy ? (ch === '.' ? '+0.' : '+' + ch) : (ch === '.' ? '0.' : ch);
+      formState.overwritePending = false;
+    } else {
+      const cur = formState.hypSubStr;
+      if (ch === '.' && cur.includes('.')) return;
+      if (cur.length >= MAX_INPUT_LEN) return;
+      if (cur === '' || cur === 'L') {
+        formState.hypSubStr = isDy ? (ch === '.' ? '+0.' : '+' + ch) : (ch === '.' ? '0.' : ch);
+      } else if (cur === '+' || cur === '-') {
+        formState.hypSubStr = ch === '.' ? cur + '0.' : cur + ch;
+      } else if (cur === '0' || cur === '+0' || cur === '-0') {
+        const sgn = (cur.startsWith('+') || cur.startsWith('-')) ? cur[0] : '';
+        if (ch === '0' || ch === '.') formState.hypSubStr = cur + '.';
+        else formState.hypSubStr = sgn + ch;
+      } else {
+        formState.hypSubStr = cur + ch;
+      }
     }
   }
   syncInputDisplay(); renderPreview();
@@ -1487,9 +1765,18 @@ function pressQuickDx(val) {
   endDirectTypeInput();
   formState.chipsOpen = false;
   if (formState.calcMode === 'hyp') {
-    if (formState.focus === 'hypL') { formState.hypLStr = val; formState.focus = 'hypSub'; formState.overwritePending = true; }
-    else { formState.hypSubStr = val; formState.overwritePending = false; }
-  } else { formState.dxStr = val; formState.focus = 'dy'; formState.overwritePending = true; }
+    if (formState.focus === 'hypL') {
+      if (parseFloat(val) <= 0) {
+        alert('斜辺長Lは0より大きい値を入力してください');
+        return;
+      }
+      formState.hypLStr = val; formState.focus = 'hypSub'; formState.overwritePending = true;
+    } else {
+      formState.hypSubStr = val; formState.overwritePending = false;
+    }
+  } else {
+    formState.dxStr = val; formState.focus = 'dy'; formState.overwritePending = true;
+  }
   syncInputDisplay(); renderPreview();
 }
 
@@ -1512,24 +1799,15 @@ function clearCurrentInput() {
 }
 
 function parseFormSegment() {
-  const type = document.getElementById('inputType').value.trim() || '構造物';
+  const type = (document.getElementById('inputType').value.trim() || '構造物').slice(0, MAX_NAME_LEN);
   if (formState.calcMode === 'hyp') {
     const res = computeHypotenuseResult();
     if (!res.valid) { alert(res.msg); return null; }
     return { dx: res.dx, dyType: res.dyType, dyVal: res.dyVal, type, hypNote: res.hypNote };
   }
-  if (formState.dxStr === '') { alert('水平距離を入力してください（垂直立ち上がりは「水平0」をタップ）'); return null; }
-  const dx = parseFloat(formState.dxStr);
-  if (isNaN(dx) || dx < 0) { alert('水平距離を正しく入力してください'); return null; }
-  let dyType = 'L', dyVal = 0;
-  const raw = (formState.dyStr || 'L').trim().toUpperCase();
-  if (raw !== 'L' && raw !== '' && raw !== '+' && raw !== '-') {
-    dyType = raw.startsWith('-') ? '-' : '+';
-    dyVal = Math.abs(parseFloat(raw.replace(/^[+-]/, '')));
-    if (isNaN(dyVal)) { alert('高低差を正しく入力してください'); return null; }
-    if (dyVal === 0) dyType = 'L';
-  }
-  return { dx, dyType, dyVal, type };
+  const res = parseNormalFormValues();
+  if (!res.valid) { alert(res.msg); return null; }
+  return { dx: res.dx, dyType: res.dyType, dyVal: res.dyVal, type };
 }
 
 function commitSegment() {
@@ -1537,22 +1815,51 @@ function commitSegment() {
   formState.chipsOpen = false;
   const seg = parseFormSegment();
   if (!seg) return;
-  pushUndoSnapshot(); promoteRecentStructure(seg.type);
-  const list = state.sections[state.activeSectionIdx][state.activeSide];
-  if (formState.dualParentIdx !== null) {
+  const list = state.sections[state.activeSectionIdx]?.[state.activeSide];
+  if (!Array.isArray(list)) { cancelEdit(); return; }
+
+  const isDual = formState.dualParentIdx !== null;
+  if (isDual) {
     const pSeg = list[formState.dualParentIdx];
-    if (!pSeg) return;
+    if (!pSeg) { cancelEdit(); return; }
+    if (formState.dualEditingIdx !== null && (!Array.isArray(pSeg.dualBranches) || !pSeg.dualBranches[formState.dualEditingIdx])) {
+      cancelEdit(); return;
+    }
+    pushUndoSnapshot();
+    promoteRecentStructure(seg.type);
     if (!Array.isArray(pSeg.dualBranches)) pSeg.dualBranches = [];
-    if (formState.dualEditingIdx !== null) { pSeg.dualBranches[formState.dualEditingIdx] = seg; formState.dualEditingIdx = null; }
-    else if (formState.dualInsertAfterIdx !== null) { pSeg.dualBranches.splice(formState.dualInsertAfterIdx + 1, 0, seg); formState.dualInsertAfterIdx = null; }
-    else pSeg.dualBranches.push(seg);
+    if (formState.dualEditingIdx !== null) {
+      if (formState.calcMode === 'normal' && formState.editingHypNote) seg.hypNote = formState.editingHypNote;
+      pSeg.dualBranches[formState.dualEditingIdx] = seg;
+      formState.dualEditingIdx = null;
+      formState.editingHypNote = null;
+    } else if (formState.dualInsertAfterIdx !== null) {
+      const insIdx = Math.max(0, Math.min(formState.dualInsertAfterIdx + 1, pSeg.dualBranches.length));
+      pSeg.dualBranches.splice(insIdx, 0, seg);
+      formState.dualInsertAfterIdx = null;
+    } else {
+      pSeg.dualBranches.push(seg);
+    }
   } else {
+    if (formState.editingIdx !== null && !list[formState.editingIdx]) { cancelEdit(); return; }
+    pushUndoSnapshot();
+    promoteRecentStructure(seg.type);
     seg.dualBranches = [];
-    if (formState.editingIdx !== null) { seg.dualBranches = list[formState.editingIdx].dualBranches || []; list[formState.editingIdx] = seg; formState.editingIdx = null; }
-    else if (formState.insertAfterIdx !== null) { list.splice(formState.insertAfterIdx + 1, 0, seg); formState.insertAfterIdx = null; }
-    else list.push(seg);
+    if (formState.editingIdx !== null) {
+      seg.dualBranches = Array.isArray(list[formState.editingIdx].dualBranches) ? list[formState.editingIdx].dualBranches : [];
+      if (formState.calcMode === 'normal' && formState.editingHypNote) seg.hypNote = formState.editingHypNote;
+      list[formState.editingIdx] = seg;
+      formState.editingIdx = null;
+      formState.editingHypNote = null;
+    } else if (formState.insertAfterIdx !== null) {
+      const insIdx = Math.max(0, Math.min(formState.insertAfterIdx + 1, list.length));
+      list.splice(insIdx, 0, seg);
+      formState.insertAfterIdx = null;
+    } else {
+      list.push(seg);
+    }
   }
-  Object.assign(formState, { dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
+  Object.assign(formState, { dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', editingHypNote: null, focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   if (seg.type && seg.type !== '構造物') { document.getElementById('inputType').value = seg.type; document.getElementById('inputTypeHyp').value = seg.type; }
   resetViewAuto(); renderAll();
   if (formState.dualParentIdx === null) { const el = document.getElementById('itemList'); el.scrollTop = el.scrollHeight; }
@@ -1562,14 +1869,15 @@ function startDualFromSegment(pIdx) {
   endDirectTypeInput();
   const seg = state.sections[state.activeSectionIdx][state.activeSide][pIdx];
   if (!seg) return;
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: pIdx, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
+  Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: pIdx, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, editingHypNote: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   document.getElementById('inputType').value = seg.type || ''; document.getElementById('inputTypeHyp').value = seg.type || '';
   viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
 }
 function startEditSegment(idx) {
   endDirectTypeInput();
   const seg = state.sections[state.activeSectionIdx][state.activeSide][idx];
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, calcMode: 'normal', dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: idx, insertAfterIdx: null, dxStr: String(seg.dx), dyStr: seg.dyType === 'L' ? 'L' : `${seg.dyType}${seg.dyVal}`, focus: 'dx', overwritePending: true });
+  if (!seg) return;
+  Object.assign(formState, { dockOpen: true, chipsOpen: false, calcMode: 'normal', dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, editingIdx: idx, insertAfterIdx: null, editingHypNote: seg.hypNote || null, dxStr: fmtNum(seg.dx), dyStr: seg.dyType === 'L' ? 'L' : `${seg.dyType}${fmtNum(seg.dyVal)}`, focus: 'dx', overwritePending: true });
   document.getElementById('inputType').value = seg.type; document.getElementById('inputTypeHyp').value = seg.type;
   viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
 }
@@ -1577,23 +1885,23 @@ function startEditDualSegment(pIdx, dIdx) {
   endDirectTypeInput();
   const dSeg = state.sections[state.activeSectionIdx][state.activeSide][pIdx]?.dualBranches?.[dIdx];
   if (!dSeg) return;
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, calcMode: 'normal', dualParentIdx: pIdx, dualEditingIdx: dIdx, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, dxStr: String(dSeg.dx), dyStr: dSeg.dyType === 'L' ? 'L' : `${dSeg.dyType}${dSeg.dyVal}`, focus: 'dx', overwritePending: true });
+  Object.assign(formState, { dockOpen: true, chipsOpen: false, calcMode: 'normal', dualParentIdx: pIdx, dualEditingIdx: dIdx, dualInsertAfterIdx: null, editingIdx: null, insertAfterIdx: null, editingHypNote: dSeg.hypNote || null, dxStr: fmtNum(dSeg.dx), dyStr: dSeg.dyType === 'L' ? 'L' : `${dSeg.dyType}${fmtNum(dSeg.dyVal)}`, focus: 'dx', overwritePending: true });
   document.getElementById('inputType').value = dSeg.type; document.getElementById('inputTypeHyp').value = dSeg.type;
   viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
 }
 function setInsertAfter(idx) {
   endDirectTypeInput();
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, insertAfterIdx: formState.insertAfterIdx === idx ? null : idx, editingIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
+  Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, insertAfterIdx: formState.insertAfterIdx === idx ? null : idx, editingIdx: null, editingHypNote: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
 }
 function setDualInsertAfter(pIdx, dIdx) {
   endDirectTypeInput();
-  Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: pIdx, dualInsertAfterIdx: (formState.dualParentIdx === pIdx && formState.dualInsertAfterIdx === dIdx) ? null : dIdx, dualEditingIdx: null, editingIdx: null, insertAfterIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
+  Object.assign(formState, { dockOpen: true, chipsOpen: false, dualParentIdx: pIdx, dualInsertAfterIdx: (formState.dualParentIdx === pIdx && formState.dualInsertAfterIdx === dIdx) ? null : dIdx, dualEditingIdx: null, editingIdx: null, insertAfterIdx: null, editingHypNote: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   viewTransform.mode = 'auto'; viewTransform.initialized = false; renderAll();
 }
 function cancelEdit() {
   endDirectTypeInput();
-  Object.assign(formState, { chipsOpen: false, editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
+  Object.assign(formState, { chipsOpen: false, editingIdx: null, insertAfterIdx: null, dualParentIdx: null, dualEditingIdx: null, dualInsertAfterIdx: null, editingHypNote: null, dxStr: '', dyStr: 'L', hypLStr: '', hypSubStr: '', focus: formState.calcMode === 'hyp' ? 'hypL' : 'dx', overwritePending: true });
   renderAll();
 }
 function moveSeg(idx, delta) {
@@ -1610,12 +1918,12 @@ function removeSeg(idx) {
 function moveDualSeg(pIdx, dIdx, delta) {
   const brs = state.sections[state.activeSectionIdx][state.activeSide][pIdx]?.dualBranches, t = dIdx + delta;
   if (!brs || t < 0 || t >= brs.length) return;
-  pushUndoSnapshot(); [brs[dIdx], brs[t]] = [brs[t], brs[dIdx]]; formState.dualEditingIdx = null; formState.dualInsertAfterIdx = null; resetViewAuto(); renderAll();
+  pushUndoSnapshot(); [brs[dIdx], brs[t]] = [brs[t], brs[dIdx]]; formState.dualEditingIdx = null; formState.dualInsertAfterIdx = null; formState.editingHypNote = null; resetViewAuto(); renderAll();
 }
 function removeDualSeg(pIdx, dIdx) {
   const brs = state.sections[state.activeSectionIdx][state.activeSide][pIdx]?.dualBranches;
   if (!brs) return;
-  pushUndoSnapshot(); brs.splice(dIdx, 1); formState.dualEditingIdx = null; formState.dualInsertAfterIdx = null; resetViewAuto(); renderAll();
+  pushUndoSnapshot(); brs.splice(dIdx, 1); formState.dualEditingIdx = null; formState.dualInsertAfterIdx = null; formState.editingHypNote = null; resetViewAuto(); renderAll();
 }
 
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
@@ -1634,11 +1942,15 @@ function importJSON(e) {
   r.onload = ev => {
     try {
       const p = JSON.parse(ev.target.result);
-      const normalized = normalizeLoadedData(p, createDefaultState());
-      if (!normalized) { alert('有効な断面データが見つかりませんでした'); return; }
-      if (!confirm('現在のデータを上書きしてJSONファイルを読み込みますか？')) return;
+      const res = normalizeLoadedDataWithReport(p, createDefaultState());
+      if (!res) { alert('有効な断面データが見つかりませんでした'); return; }
+      const repMsg = formatSanitizeReport(res.report);
+      const confirmMsg = repMsg
+        ? `現在のデータを上書きしてJSONファイルを読み込みますか？\n（※検証により ${repMsg} されます）`
+        : '現在のデータを上書きしてJSONファイルを読み込みますか？';
+      if (!confirm(confirmMsg)) return;
       pushUndoSnapshot();
-      state = normalized;
+      state = res.data;
       state.activeSectionIdx = 0;
       applyOptionsToUI();
       viewTransform.mode = formState.dockOpen ? 'auto' : 'fit';
@@ -1685,7 +1997,7 @@ function buildDXFContent() {
 
   add(0,'SECTION'); add(2,'HEADER'); add(9,'$ACADVER'); add(1,'AC1009'); add(9,'$INSUNITS'); add(70,6);
   add(9,'$DIMTXT'); add(40,txtH.toFixed(4)); add(9,'$DIMASZ'); add(40,arrSz.toFixed(4)); add(9,'$DIMEXO'); add(40,(txtH*0.3).toFixed(4));
-  add(9,'$DIMEXE'); add(40,(txtH*0.4).toFixed(4)); add(9,'$DIMGAP'); add(40,(txtH*0.25).toFixed(4)); add(9,'$DIMDEC'); add(70,2); add(0,'ENDSEC');
+  add(9,'$DIMEXE'); add(40,(txtH*0.4).toFixed(4)); add(9,'$DIMGAP'); add(40,(txtH*0.25).toFixed(4)); add(9,'$DIMDEC'); add(70,3); add(0,'ENDSEC');
 
   add(0,'SECTION'); add(2,'TABLES');
   add(0,'TABLE'); add(2,'LTYPE'); add(70,3);
@@ -1700,7 +2012,7 @@ function buildDXFContent() {
   add(0,'ENDTAB');
 
   add(0,'TABLE'); add(2,'DIMSTYLE'); add(70,1);
-  add(0,'DIMSTYLE'); add(2,'STANDARD'); add(70,0); add(40,1.0); add(41,arrSz.toFixed(4)); add(42,(txtH*0.3).toFixed(4)); add(44,(txtH*0.4).toFixed(4)); add(140,txtH.toFixed(4)); add(271,2);
+  add(0,'DIMSTYLE'); add(2,'STANDARD'); add(70,0); add(40,1.0); add(41,arrSz.toFixed(4)); add(42,(txtH*0.3).toFixed(4)); add(44,(txtH*0.4).toFixed(4)); add(140,txtH.toFixed(4)); add(271,3);
   add(0,'ENDTAB'); add(0,'ENDSEC');
 
   const dimBlks = [], ents = []; let dimCnt = 1;
@@ -1836,7 +2148,17 @@ async function shareCadFile() {
 }
 
 window.addEventListener('resize', () => { viewTransform.initialized = false; renderPreview(); });
-try { applyOptionsToUI(); renderAll(); } catch (err) { document.getElementById('hudInfo').textContent = '初期化エラー: ' + (err?.message || err); }
+try {
+  applyOptionsToUI();
+  renderAll();
+  if (storageRecoveryNotices.length > 0) {
+    const msg = storageRecoveryNotices.join('\n');
+    console.warn(msg);
+    setTimeout(() => alert(msg), 80);
+  }
+} catch (err) {
+  document.getElementById('hudInfo').textContent = '初期化エラー: ' + (err?.message || err);
+}
 </script>
 </body>
 </html>
