@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.46</title>
+<title>道路境界断面図 現場入力＆DXF/SFC出力 v1.47</title>
 <style>
   :root {
     --bg: #ffffff; --panel: #f1f5f9; --border: #475569;
@@ -43,10 +43,6 @@
   .project-bar input {
     flex: 1; background: #fff; color: var(--text); border: 1.5px solid #64748b;
     border-radius: 4px; padding: 2px 5px; font-size: 11px; font-weight: 600; min-width: 0;
-  }
-  .enc-tag {
-    font-size: 9.5px; font-weight: 700; color: #0369a1; background: #e0f2fe; border: 1.5px solid #0284c7;
-    padding: 1px 4px; border-radius: 4px; white-space: nowrap; cursor: pointer;
   }
 
   .section-bar {
@@ -217,7 +213,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="brand">境界断面 <span class="badge">v1.46</span></div>
+    <div class="brand">境界断面 <span class="badge">v1.47</span></div>
     <div class="header-actions">
       <button id="undoBtn" onclick="undoAction()" disabled title="直前の操作を取り消す">↩戻す</button>
       <button onclick="resetNewProject()">新規</button>
@@ -231,7 +227,6 @@
   <div class="project-bar">
     <label for="projectNameInput">現場名</label>
     <input type="text" id="projectNameInput" placeholder="例: 姶良市〇〇町" oninput="onProjectNameChange(this.value)">
-    <span class="enc-tag" id="encQuickBadge" onclick="openExportModal()">DXF/SJIS</span>
   </div>
 
   <div class="section-bar" id="sectionBar"></div>
@@ -393,7 +388,7 @@ function encodeStringBytes(str, encoding) {
   return new Uint8Array(out);
 }
 
-const STORAGE_KEY = 'road_boundary_section_state_v146';
+const STORAGE_KEY = 'road_boundary_section_state_v147';
 const DEFAULT_STRUCTURES = ['AS車道', 'AS歩道', '側溝', 'U字溝', 'L型側溝', '歩車道B', 'CB', '擁壁', '間知BL', '法面', '土', '張コン', 'コンクリート', 'AS舗装', '地先境界B'];
 const FIXED_CAD_COLORS = {
   surface: { aci: 7, sxf: 1 }, dimH: { aci: 4, sxf: 5 }, dimV: { aci: 4, sxf: 5 },
@@ -444,6 +439,7 @@ let state = (function loadSavedState() {
   const def = createDefaultState();
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('road_boundary_section_state_v146')
       || localStorage.getItem('road_boundary_section_state_v145')
       || localStorage.getItem('road_boundary_section_state_v144')
       || localStorage.getItem('road_boundary_section_state_v143')
@@ -538,14 +534,6 @@ function applyOptionsToUI() {
   document.getElementById('fmtBtnDxf').classList.toggle('active', !isSfc);
   document.getElementById('fmtBtnSfc').classList.toggle('active', isSfc);
   document.getElementById('btnDownloadCad').textContent = isSfc ? 'SFC保存' : 'DXF保存';
-  updateEncBadge();
-}
-function updateEncBadge() {
-  const el = document.getElementById('encQuickBadge');
-  if (!el) return;
-  const fmt = (state.options?.exportFormat || 'dxf').toUpperCase();
-  const enc = (state.options?.exportFormat === 'sfc') ? 'SJIS' : ((state.options?.encoding || 'sjis') === 'utf8' ? 'UTF-8' : 'SJIS');
-  el.textContent = `${fmt}/${enc}`;
 }
 function syncOptionsFromUI() {
   state.options.textHeight = parseFloat(document.getElementById('dxfTextHeight').value) || 0.12;
@@ -553,7 +541,7 @@ function syncOptionsFromUI() {
   state.options.boundaryLine = document.getElementById('optBoundaryLine').checked;
   state.options.sideLabels = document.getElementById('optSideLabels').checked;
   state.options.encoding = state.options.exportFormat === 'sfc' ? 'sjis' : document.getElementById('exportEncoding').value;
-  updateEncBadge(); saveStateToLocal();
+  saveStateToLocal();
 }
 
 let formState = {
@@ -1719,7 +1707,7 @@ function buildSFCContent(fileName) {
   return [
     'ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('SCADEC level2 feature_mode'),", "        '2;1');",
     `FILE_NAME('${escapeStepHdr(fileName)}',`, `        '${new Date().toISOString().slice(0, 19)}',`,
-    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.46',", "        '');",
+    "        (''),", "        (''),", "        'SCADEC_API_Ver3.30$$2.0',", "        'RoadBoundarySection_v1.47',", "        '');",
     "FILE_SCHEMA(('ASSOCIATIVE_DRAUGHTING'));", 'ENDSEC;', 'DATA;', ...feats, 'ENDSEC;', 'END-ISO-10303-21;'
   ].join('\r\n') + '\r\n';
 }
